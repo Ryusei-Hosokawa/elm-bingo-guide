@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 The Elm Architecture | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 基礎編</p>
+<span class="chapter-tag">CHAPTER 05</span>
+<h1>The Elm Architecture — 状態はこう流れる</h1>
+<p class="lead">
+  Elmアプリはすべて、Model・Msg・update・view の4点セットで書きます。
+  この設計パターン(TEA)は言語に組み込まれていて、選択の余地がない代わりに迷う余地もありません。
+  Redux や useReducer の源流でもあるので、React経験者には「あの一方向データフローの原液」と言えば伝わるはずです。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#big-picture">全体像 — 一方向に回るサイクル</a></li>
+    <li><a href="#model">Model — 状態の唯一の置き場</a></li>
+    <li><a href="#msg-update">Msg と update — 「出来事」と「遷移」</a></li>
+    <li><a href="#view">view — 状態から画面を導出する</a></li>
+    <li><a href="#cmd">Cmd — 副作用は「依頼書」にする</a></li>
+    <li><a href="#browser-programs">Browser.sandbox / element / application</a></li>
+    <li><a href="#derived-state">導出状態 — Modelに入れないという設計</a></li>
+    <li><a href="#mini-example">最小の完全なTEAプログラム</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="big-picture"><span class="h-no">5.1</span>全体像 — 一方向に回るサイクル</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Elm Architectureのサイクル図。Modelをviewが画面にし、ユーザー操作がMsgになり、updateが新しいModelとCmdを作り、ランタイムがCmdを実行して結果をまたMsgにする">
+  <defs>
+    <marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7aa2f7"/>
+    </marker>
+    <marker id="a7o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff9e64"/>
+    </marker>
+  </defs>
+
+  <!-- あなたのコード領域 -->
+  <rect x="16" y="16" width="436" height="488" rx="16" fill="#1f2335" stroke="#414868"/>
+  <text x="36" y="46" fill="#9ece6a" font-size="13" font-weight="bold">あなたが書く世界(全部純粋関数)</text>
+
+  <!-- Model -->
+  <rect x="150" y="70" width="170" height="64" rx="12" fill="#24283b" stroke="#e0af68" stroke-width="2"/>
+  <text x="235" y="98" text-anchor="middle" fill="#e0af68" font-size="16" font-weight="bold" font-family="monospace">Model</text>
+  <text x="235" y="120" text-anchor="middle" fill="#a9b1d6" font-size="11.5">アプリの全状態(1個だけ)</text>
+
+  <!-- view -->
+  <rect x="60" y="196" width="150" height="60" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="2"/>
+  <text x="135" y="222" text-anchor="middle" fill="#7aa2f7" font-size="15" font-weight="bold" font-family="monospace">view</text>
+  <text x="135" y="242" text-anchor="middle" fill="#a9b1d6" font-size="11.5">Model → Html Msg</text>
+
+  <!-- update -->
+  <rect x="256" y="196" width="164" height="60" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="2"/>
+  <text x="338" y="222" text-anchor="middle" fill="#bb9af7" font-size="15" font-weight="bold" font-family="monospace">update</text>
+  <text x="338" y="242" text-anchor="middle" fill="#a9b1d6" font-size="11.5">Msg → Model → (Model, Cmd)</text>
+
+  <!-- Html -->
+  <rect x="60" y="330" width="150" height="56" rx="12" fill="#24283b" stroke="#7dcfff"/>
+  <text x="135" y="354" text-anchor="middle" fill="#7dcfff" font-size="13.5" font-family="monospace" font-weight="bold">Html Msg</text>
+  <text x="135" y="374" text-anchor="middle" fill="#a9b1d6" font-size="11.5">画面の設計図</text>
+
+  <!-- Msg -->
+  <rect x="270" y="330" width="150" height="56" rx="12" fill="#24283b" stroke="#f7768e"/>
+  <text x="345" y="354" text-anchor="middle" fill="#f7768e" font-size="13.5" font-family="monospace" font-weight="bold">Msg</text>
+  <text x="345" y="374" text-anchor="middle" fill="#a9b1d6" font-size="11.5">起きた出来事</text>
+
+  <!-- flows inside -->
+  <g stroke="#7aa2f7" stroke-width="2" fill="none">
+    <path d="M 178 134 Q 135 160 135 192" marker-end="url(#a7)"/>
+    <path d="M 135 256 L 135 326" marker-end="url(#a7)"/>
+    <path d="M 345 326 Q 345 290 340 260" marker-end="url(#a7)"/>
+    <path d="M 300 192 Q 268 164 246 138" marker-end="url(#a7)"/>
+  </g>
+  <text x="88" y="168" fill="#565f89" font-size="11.5">①描画</text>
+  <text x="146" y="300" fill="#565f89" font-size="11.5">②DOMへ反映</text>
+  <text x="352" y="300" fill="#565f89" font-size="11.5">④出来事発生</text>
+  <text x="272" y="166" fill="#565f89" font-size="11.5">⑤新しいModel</text>
+
+  <!-- ランタイム領域 -->
+  <rect x="478" y="16" width="226" height="488" rx="16" fill="#16161e" stroke="#414868"/>
+  <text x="498" y="46" fill="#ff9e64" font-size="13" font-weight="bold">Elmランタイム(副作用担当)</text>
+
+  <rect x="498" y="80" width="186" height="70" rx="12" fill="#24283b" stroke="#414868"/>
+  <text x="591" y="106" text-anchor="middle" fill="#c0caf5" font-size="12.5">DOM更新</text>
+  <text x="591" y="128" text-anchor="middle" fill="#565f89" font-size="11">仮想DOM差分を適用</text>
+
+  <rect x="498" y="196" width="186" height="90" rx="12" fill="#24283b" stroke="#ff9e64"/>
+  <text x="591" y="224" text-anchor="middle" fill="#ff9e64" font-size="12.5" font-weight="bold">Cmd の実行</text>
+  <text x="591" y="246" text-anchor="middle" fill="#565f89" font-size="11">乱数を引く・時刻を取る</text>
+  <text x="591" y="264" text-anchor="middle" fill="#565f89" font-size="11">portsでJSに送る</text>
+
+  <rect x="498" y="330" width="186" height="70" rx="12" fill="#24283b" stroke="#414868"/>
+  <text x="591" y="358" text-anchor="middle" fill="#c0caf5" font-size="12.5">イベント監視</text>
+  <text x="591" y="380" text-anchor="middle" fill="#565f89" font-size="11">クリック等をMsgに変換</text>
+
+  <!-- cross flows -->
+  <g stroke="#ff9e64" stroke-width="2" fill="none">
+    <path d="M 420 226 Q 450 226 494 232" marker-end="url(#a7o)"/>
+    <path d="M 498 358 Q 460 358 424 360" marker-end="url(#a7o)"/>
+    <path d="M 210 358 Q 320 400 494 380" stroke="#414868" stroke-dasharray="4 4"/>
+  </g>
+  <text x="428" y="212" fill="#ff9e64" font-size="11.5">③Cmd依頼</text>
+  <text x="430" y="344" fill="#ff9e64" font-size="11.5">⑥結果をMsgで返す</text>
+
+  <text x="36" y="470" fill="#565f89" font-size="12">DOM書き換え・乱数・保存・通信…「危ないこと」は全部右側。</text>
+  <text x="36" y="490" fill="#565f89" font-size="12">あなたのコードは「値から値を作る」だけなので、テストも追跡も簡単。</text>
+</svg>
+<figcaption>図5-1: TEAの全体像。左(純粋)と右(副作用)の分業が、Elmの信頼性の源泉</figcaption>
+</figure>
+
+<p>サイクルを言葉にすると次の通りです。ビンゴアプリの一生は、この輪をぐるぐる回っているだけです。</p>
+
+<ol>
+  <li><code>view model</code> が画面の設計図(<code>Html Msg</code>)を作り、ランタイムがDOMに反映する</li>
+  <li>ユーザーがマスをタップすると、ランタイムがそれを <code>Msg</code>(例: <code>CellTapped 7</code>)としてあなたに届ける</li>
+  <li><code>update msg model</code> が呼ばれ、<strong>新しいModel</strong>と、必要なら<strong>Cmd(副作用の依頼)</strong>を返す</li>
+  <li>ランタイムが新Modelで再描画し、Cmdを実行し、その結果をまた <code>Msg</code> として届ける — 以下繰り返し</li>
+</ol>
+
+<h2 id="model"><span class="h-no">5.2</span>Model — 状態の唯一の置き場</h2>
+
+<p>
+  アプリの状態は<strong>ただ1つのModel</strong>に集約します。コンポーネントごとのローカルstateも、隠れたグローバル変数も存在しません。
+  ビンゴアプリのModelは、これで全部です。
+</p>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">type alias Model =
+    { grid : Card                -- 25マスの数字
+    , punched : Array Bool       -- 25マスの開閉
+    , createdAt : String         -- カード発行日時
+    , confirmingReset : Bool     -- リセット確認ダイアログ表示中?
+    , celebrating : Bool         -- ビンゴ演出表示中?
+    }</code></pre>
+
+<p>
+  「ダイアログが出ているか」まで Model に入っている点に注目してください。
+  <strong>画面に見えているものはすべてModelから導出される</strong>ので、状態を見ればUIが一意に決まり、
+  「閉じたはずのダイアログが残る」型のバグが構造的に起きません。
+</p>
+
+<h2 id="msg-update"><span class="h-no">5.3</span>Msg と update — 「出来事」と「遷移」</h2>
+
+<p>
+  <code>Msg</code> は「このアプリで起こりうる出来事の全列挙」です。<a href="03-types.html#custom-types">カスタム型</a>の最重要応用で、
+  この型を見ればアプリの仕様が読めます。
+</p>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">type Msg
+    = CellTapped Int             -- マスがタップされた(何番?)
+    | GotCard Card               -- 新カードが生成された(結果が届いた)
+    | GotTime Time.Posix         -- 現在時刻が届いた
+    | ResetRequested             -- リセットボタンが押された
+    | ResetCancelled             -- 確認ダイアログ「やめる」
+    | ResetConfirmed             -- 確認ダイアログ「リセットする」
+    | CelebrationDismissed       -- 演出が閉じられた</code></pre>
+
+<p>
+  <code>update</code> は「出来事を受けて、次の状態を決める」純粋関数です。中身は必ず <code>case msg of</code> の網羅で、
+  <strong>すべての出来事への対応が1箇所に集まります</strong>。
+</p>
+
+<pre><code class="language-elm">update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        ResetRequested ->
+            ( { model | confirmingReset = True }, Cmd.none )
+
+        -- …他の出来事…</code></pre>
+
+<div class="callout callout--note">
+  <span class="callout__label">Reduxとの対応</span>
+  <p>
+    Msg=Action、update=Reducer、Model=Store、と読み替えるとそのままです。
+    違いは「Elmではこれが言語標準で、逸脱する方法がない」こと。ミドルウェア選定も規約議論も発生しません。
+  </p>
+</div>
+
+<h2 id="view"><span class="h-no">5.4</span>view — 状態から画面を導出する</h2>
+
+<p>
+  <code>view : Model -&gt; Html Msg</code> は「今のModelなら画面はこう」という<strong>宣言</strong>です。
+  HTMLはすべて関数で組み立てます。関数名がタグ名、第1引数が属性リスト、第2引数が子要素リストです。
+</p>
+
+<span class="file-label">src/Main.elm より(マス1個分)</span>
+<pre><code class="language-elm">viewCell : Array Bool -> Int -> Int -> Html Msg
+viewCell punched index number =
+    button
+        [ type_ "button"
+        , class "cell"
+        , classList [ ( "cell--punched", isPunched ) ]
+        , onClick (CellTapped index)
+        ]
+        [ span [ class "cell__number" ] [ text (String.fromInt number) ] ]</code></pre>
+
+<p>
+  <code>onClick (CellTapped index)</code> は「クリックされたら関数を実行する」<strong>のではなく</strong>、
+  「このボタンのクリックという出来事は <code>CellTapped index</code> という値である」という<strong>ラベル付け</strong>です。
+  イベントハンドラの中身(処理)は存在せず、処理はすべてupdateにあります。
+  <code>Html Msg</code> という型は「Msg型の出来事を発生させうるHTML」という意味です。
+</p>
+
+<h2 id="cmd"><span class="h-no">5.5</span>Cmd — 副作用は「依頼書」にする</h2>
+
+<p>
+  純粋関数は乱数も現在時刻も取得できません(呼ぶたびに結果が変わる=純粋でない)。
+  Elmの答えは「<strong>やってほしいことを値として返し、実行はランタイムに任せる</strong>」です。それが <code>Cmd Msg</code>。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cmdの往復図。updateがRandom.generate GotCard generatorというCmdを返すと、ランタイムが乱数を引いてGotCard(結果)というMsgを返してくる">
+  <defs>
+    <marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff9e64"/>
+    </marker>
+    <marker id="a8b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ece6a"/>
+    </marker>
+  </defs>
+  <rect x="20" y="60" width="260" height="120" rx="14" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="150" y="90" text-anchor="middle" fill="#bb9af7" font-size="14" font-weight="bold" font-family="monospace">update / init</text>
+  <text x="150" y="118" text-anchor="middle" fill="#a9b1d6" font-size="12">「新しいカードを作って」</text>
+  <text x="150" y="144" text-anchor="middle" fill="#7dcfff" font-size="11.5" font-family="monospace">Random.generate GotCard</text>
+  <text x="150" y="162" text-anchor="middle" fill="#7dcfff" font-size="11.5" font-family="monospace">Card.generator</text>
+
+  <rect x="440" y="60" width="260" height="120" rx="14" fill="#16161e" stroke="#ff9e64" stroke-width="1.5"/>
+  <text x="570" y="90" text-anchor="middle" fill="#ff9e64" font-size="14" font-weight="bold">ランタイム</text>
+  <text x="570" y="118" text-anchor="middle" fill="#a9b1d6" font-size="12">実際に乱数を引いて</text>
+  <text x="570" y="140" text-anchor="middle" fill="#a9b1d6" font-size="12">カードを組み立てる</text>
+
+  <path d="M 280 96 Q 360 76 436 96" fill="none" stroke="#ff9e64" stroke-width="2" marker-end="url(#a8)"/>
+  <text x="360" y="70" text-anchor="middle" fill="#ff9e64" font-size="12">Cmd Msg(依頼書)</text>
+
+  <path d="M 436 150 Q 360 174 280 152" fill="none" stroke="#9ece6a" stroke-width="2" marker-end="url(#a8b)"/>
+  <text x="360" y="196" text-anchor="middle" fill="#9ece6a" font-size="12" font-family="monospace">GotCard 結果 (Msg)</text>
+
+  <text x="20" y="232" fill="#565f89" font-size="12">依頼書には「終わったらこのMsgで教えて」という宛先(GotCard)が書いてある。結果は必ずupdate経由で戻る。</text>
+</svg>
+<figcaption>図5-2: Cmdの往復。副作用の「実行」はしないが「発注」はできる</figcaption>
+</figure>
+
+<p>このアプリで登場するCmdは3種類だけです。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>Cmd</th><th>依頼内容</th><th>結果のMsg</th></tr>
+  <tr><td><code>Random.generate GotCard Card.generator</code></td><td>乱数でカードを1枚作って</td><td><code>GotCard Card</code></td></tr>
+  <tr><td><code>Task.perform GotTime Time.now</code></td><td>現在時刻を教えて</td><td><code>GotTime Time.Posix</code></td></tr>
+  <tr><td><code>Ports.saveState (Storage.encode …)</code></td><td>この JSON を localStorage に保存して(JSへ送る)</td><td>なし(片道)</td></tr>
+</table>
+</div>
+
+<p>
+  何もしないなら <code>Cmd.none</code>、複数まとめるなら <code>Cmd.batch [ … ]</code>。
+  「カード生成と時刻取得を同時に依頼する」実例は<a href="11-main.html#newcard">第11章</a>で見ます。
+  なお逆方向(外の世界→自分)の定期購読は <code>Sub</code>(subscriptions)ですが、このアプリでは使いません(<code>Sub.none</code>)。
+</p>
+
+<h2 id="browser-programs"><span class="h-no">5.6</span>Browser.sandbox / element / application</h2>
+
+<p>TEAの「枠」には段階があります。このアプリは <code>Browser.element</code> です。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>枠</th><th>できること</th><th>用途</th></tr>
+  <tr><td><code>Browser.sandbox</code></td><td>Model/update/viewのみ。CmdもflagsもNG</td><td>練習・純UIウィジェット</td></tr>
+  <tr><td><code>Browser.element</code></td><td>+ Cmd / Sub / flags / ports。ページの一部(1つのdiv)を担当</td><td><strong>このアプリ</strong>。既存ページへの埋め込みにも</td></tr>
+  <tr><td><code>Browser.application</code></td><td>+ URL制御(ルーティング)、ページ全体を担当</td><td>SPA</td></tr>
+</table>
+</div>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">main : Program Decode.Value Model Msg
+main =
+    Browser.element
+        { init = init                          -- 起動時: flags → (Model, Cmd)
+        , update = update                      -- 出来事 → 新Model + Cmd
+        , view = view                          -- Model → Html
+        , subscriptions = \_ -> Sub.none       -- 購読なし
+        }</code></pre>
+
+<p>
+  型 <code>Program Decode.Value Model Msg</code> は「flagsとして生JSON(<code>Decode.Value</code>)を受け取り、
+  Model型の状態とMsg型の出来事で動くプログラム」という意味です。flagsは<a href="06-json-ports.html#flags">次章</a>で扱います。
+</p>
+
+<h2 id="derived-state"><span class="h-no">5.7</span>導出状態 — Modelに入れないという設計</h2>
+
+<p>
+  Modelをよく見ると「リーチかビンゴか」を表すフィールドが<strong>ありません</strong>。
+  ステータスは <code>punched</code> から <code>Judge.status</code> でいつでも計算できる<strong>導出状態</strong>だからです。
+</p>
+
+<div class="compare">
+  <div>
+    <h4>もしModelに持たせたら</h4>
+    <pre><code class="language-elm">type alias Model =
+    { punched : Array Bool
+    , status : Status      -- 冗長!
+    , ...
+    }
+
+-- punchedを更新するたびに
+-- statusの更新を「忘れずに」書く必要がある
+-- 忘れた瞬間、盤面と表示が食い違う</code></pre>
+  </div>
+  <div>
+    <h4>実際の設計(導出)</h4>
+    <pre><code class="language-elm">type alias Model =
+    { punched : Array Bool
+    , ...                  -- statusは無い
+    }
+
+-- 使う場所で毎回計算する
+view model =
+    ... (Judge.status model.punched) ...
+
+-- 食い違いが原理的に存在しない</code></pre>
+  </div>
+</div>
+
+<div class="callout callout--tip">
+  <span class="callout__label">設計指針</span>
+  <p>
+    「計算で出せるものはModelに持たない」= 信頼できる唯一の情報源(Single Source of Truth)を最小に保つ。
+    25マス程度の計算コストは無視できるので、迷ったら導出に倒すのがElm流です。
+  </p>
+</div>
+
+<h2 id="mini-example"><span class="h-no">5.8</span>最小の完全なTEAプログラム</h2>
+
+<p>
+  仕上げに、コピペで動く最小TEA(カウンター)を載せます。ビンゴアプリは、これの規模が大きいだけで<strong>形はまったく同じ</strong>です。
+</p>
+
+<pre><code class="language-elm">module Main exposing (main)
+
+import Browser
+import Html exposing (Html, button, div, text)
+import Html.Events exposing (onClick)
+
+
+type alias Model =
+    Int
+
+
+type Msg
+    = Increment
+    | Decrement
+
+
+init : Model
+init =
+    0
+
+
+update : Msg -> Model -> Model
+update msg model =
+    case msg of
+        Increment ->
+            model + 1
+
+        Decrement ->
+            model - 1
+
+
+view : Model -> Html Msg
+view model =
+    div []
+        [ button [ onClick Decrement ] [ text "-" ]
+        , div [] [ text (String.fromInt model) ]
+        , button [ onClick Increment ] [ text "+" ]
+        ]
+
+
+main : Program () Model Msg
+main =
+    Browser.sandbox { init = init, update = update, view = view }</code></pre>
+
+<div class="table-scroll">
+<table>
+  <tr><th>カウンター</th><th>ビンゴアプリ</th></tr>
+  <tr><td><code>Model = Int</code></td><td><code>Model = { grid, punched, … }</code>(レコード)</td></tr>
+  <tr><td><code>Increment</code></td><td><code>CellTapped 7</code>(データ付きの出来事)</td></tr>
+  <tr><td><code>model + 1</code></td><td><code>{ model | punched = toggle 7 model.punched }</code></td></tr>
+  <tr><td>sandbox(Cmdなし)</td><td>element(乱数・時刻・portsのCmdあり)</td></tr>
+</table>
+</div>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 5</span>
+  <ol>
+    <li>上のカウンターを <code>counter/src/Main.elm</code> として保存し(<code>elm init</code> で雛形作成)、<code>elm reactor</code> で動かす。</li>
+    <li>「+10」ボタンを追加する(Msgに <code>IncrementBy Int</code> を足してみる — データ付きMsgの練習)。</li>
+    <li>ビンゴアプリの <code>Msg</code> 7種それぞれについて、「誰が(ユーザー/ランタイム)発生させるか」を言えるか確認する。答えは<a href="07-overview.html#msg-catalog">第7章の表</a>。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="04-collections.html"><span class="dir">← 前へ</span>04 List・Array・レコード</a>
+  <a href="06-json-ports.html" class="pager__next"><span class="dir">次へ →</span>06 JSON・Flags・Ports</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

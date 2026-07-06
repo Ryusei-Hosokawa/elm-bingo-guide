@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 Elmと教材の全体像 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / はじめに</p>
+<span class="chapter-tag">CHAPTER 01</span>
+<h1>Elmと教材の全体像</h1>
+<p class="lead">
+  まず「Elmとはどんな言語で、なぜビンゴアプリが学習題材として優れているのか」を押さえ、
+  手元でコードを動かせる状態を作ります。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#what-is-elm">Elmとは — JSを「生成する」別言語</a></li>
+    <li><a href="#why-bingo">なぜビンゴが良い題材なのか</a></li>
+    <li><a href="#app-tour">完成品ツアー — 何を作るのか</a></li>
+    <li><a href="#setup">環境構築</a></li>
+    <li><a href="#run-quick">この教材のアプリを動かす</a></li>
+    <li><a href="#how-to-read">この教材の読み進め方</a></li>
+  </ol>
+</nav>
+
+<h2 id="what-is-elm"><span class="h-no">1.1</span>Elmとは — JSを「生成する」別言語</h2>
+
+<p>
+  Elm は、Webフロントエンド専用の<strong>純粋関数型プログラミング言語</strong>です。
+  TypeScript が「JavaScript に型を足した言語」なのに対して、Elm は JavaScript とは文法も設計思想も異なる完全な別言語で、
+  コンパイラが JavaScript を<strong>生成</strong>します。ブラウザが実行するのはあくまで生成された JS です。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Elmのコンパイルフロー: .elmファイルをelm makeでコンパイルするとelm.jsが生成され、ブラウザがそれを実行する">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <rect x="20" y="60" width="170" height="80" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="105" y="95" text-anchor="middle" fill="#bb9af7" font-size="14" font-weight="bold">src/*.elm</text>
+  <text x="105" y="118" text-anchor="middle" fill="#a9b1d6" font-size="12">人間が書くコード</text>
+
+  <line x1="190" y1="100" x2="262" y2="100" stroke="#565f89" stroke-width="1.5" marker-end="url(#a1)"/>
+  <text x="226" y="86" text-anchor="middle" fill="#7dcfff" font-size="12" font-family="monospace">elm make</text>
+
+  <rect x="266" y="60" width="170" height="80" rx="12" fill="#24283b" stroke="#e0af68" stroke-width="1.5"/>
+  <text x="351" y="95" text-anchor="middle" fill="#e0af68" font-size="14" font-weight="bold">elm.js</text>
+  <text x="351" y="118" text-anchor="middle" fill="#a9b1d6" font-size="12">生成されたJS 1ファイル</text>
+
+  <line x1="436" y1="100" x2="508" y2="100" stroke="#565f89" stroke-width="1.5" marker-end="url(#a1)"/>
+  <text x="472" y="86" text-anchor="middle" fill="#a9b1d6" font-size="12">読み込み</text>
+
+  <rect x="512" y="60" width="188" height="80" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="606" y="95" text-anchor="middle" fill="#7aa2f7" font-size="14" font-weight="bold">ブラウザ</text>
+  <text x="606" y="118" text-anchor="middle" fill="#a9b1d6" font-size="12">index.html + elm.js</text>
+
+  <text x="105" y="35" fill="#565f89" font-size="12">コンパイル時にエラーを全部拾う</text>
+  <text x="606" y="35" text-anchor="middle" fill="#565f89" font-size="12">実行時例外は起きない</text>
+</svg>
+<figcaption>図1-1: Elm のビルドフロー。TSと同様「ビルドが必須」だが、成果物はただのJSファイル</figcaption>
+</figure>
+
+<p>Elm の性格を決めている特徴は次の4つです。</p>
+
+<ul>
+  <li><strong>純粋関数型</strong> — すべての値はイミュータブル(変更不可)で、関数は「同じ入力なら必ず同じ出力」。変数の再代入も、オブジェクトの書き換えも存在しません。</li>
+  <li><strong>ランタイム例外が(実質)起きない</strong> — <code>null</code> も <code>undefined</code> も例外throwも言語に存在せず、失敗しうる操作はすべて型(<a href="03-types.html#maybe">Maybe</a> / <a href="03-types.html#result">Result</a>)で表現されます。コンパイルが通れば「画面が真っ白になるJSエラー」はまず起きません。</li>
+  <li><strong>アーキテクチャが言語に内蔵</strong> — 状態管理の設計パターン(<a href="05-tea.html">The Elm Architecture</a>)が言語とセットになっていて、Reduxのようなライブラリを別途選ぶ必要がありません(ReduxはTEAの影響を受けて生まれました)。</li>
+  <li><strong>コンパイラが先生役</strong> — エラーメッセージが「どこで・何が・どう直せばよいか」を文章で説明してくれることで有名です。この教材の演習もコンパイラと対話しながら進めます。</li>
+</ul>
+
+<div class="callout callout--warn">
+  <span class="callout__label">現状を知っておく</span>
+  <p>
+    Elm本体の最新版は 0.19.1(2019年10月)で、それ以降言語自体の更新は止まっています。
+    仕様が安定していて壊れないとも言えますが、エコシステムの勢いは限定的です。
+    「学習・個人開発・小さな社内ツール」には今でも快適で、本教材もその前提です。
+  </p>
+</div>
+
+<h3 id="ts-position">TypeScriptとの立ち位置の違い</h3>
+
+<div class="table-scroll">
+<table>
+  <tr><th></th><th>TypeScript</th><th>Elm</th></tr>
+  <tr><td>正体</td><td>JSに型注釈を足す上位互換言語</td><td>JSを生成する別言語</td></tr>
+  <tr><td>型の抜け道</td><td><code>any</code> / <code>as</code> などで作れる</td><td>存在しない(境界のJSONだけ検証が必要)</td></tr>
+  <tr><td>実行時例外</td><td>普通に起きる</td><td>実質起きない</td></tr>
+  <tr><td>状態管理</td><td>ライブラリを選定(Redux等)</td><td>言語内蔵(TEA)</td></tr>
+  <tr><td>JSライブラリ利用</td><td>そのまま呼べる</td><td>直接は呼べない(<a href="06-json-ports.html#ports">ports</a>経由)</td></tr>
+</table>
+</div>
+
+<h2 id="why-bingo"><span class="h-no">1.2</span>なぜビンゴが良い題材なのか</h2>
+
+<p>
+  ビンゴカードアプリは小さいのに、Elm学習で押さえるべき要素がきれいに一通り登場します。
+  「TODOアプリの次」に最適な規模です。
+</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>アプリの機能</th><th>学べるElmの要素</th><th>解説章</th></tr>
+  <tr><td>カードのランダム生成</td><td>乱数 = 制御された副作用(<code>Random.Generator</code>、<code>Cmd</code>)</td><td><a href="08-card.html">08</a></td></tr>
+  <tr><td>リーチ/ビンゴ自動判定</td><td>純粋関数のロジック設計、カスタム型でのドメイン表現</td><td><a href="09-judge.html">09</a></td></tr>
+  <tr><td>カードの保存・復元</td><td>JSON encode/decode、flags、ports(JS連携)</td><td><a href="10-storage.html">10</a></td></tr>
+  <tr><td>タップで穴あけ</td><td>TEAのイベント処理(Msg / update)</td><td><a href="11-main.html">11</a></td></tr>
+  <tr><td>ダイアログ・演出</td><td>UI状態のModel管理、条件付き描画</td><td><a href="11-main.html">11</a>・<a href="12-ui-css.html">12</a></td></tr>
+</table>
+</div>
+
+<p>
+  さらに重要なのは、<strong>状態(Model)が本質的に小さい</strong>ことです。
+  盤面25マスの数字と開閉、あとはUIフラグ2つ。この小ささのおかげで、
+  TEAの「状態→画面→操作→状態…」というサイクル全体を頭の中に収めたまま学べます。
+</p>
+
+<h2 id="app-tour"><span class="h-no">1.3</span>完成品ツアー — 何を作るのか</h2>
+
+<p>
+  作るのは、社内イベントで実際に使うことを想定した<strong>スマホ専用</strong>のビンゴカードアプリです。
+  URLを開くと自分だけのカードが発行され、司会の読み上げに合わせて自分でタップして穴をあけます。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="アプリの画面構成: ヘッダーにタイトルとステータスバッジ、中央に5×5の盤面、下部にリセットボタン">
+  <!-- phone frame -->
+  <rect x="235" y="12" width="250" height="446" rx="26" fill="#16161e" stroke="#414868" stroke-width="2"/>
+  <!-- header -->
+  <text x="262" y="62" fill="#e0af68" font-size="19" font-weight="bold" letter-spacing="3">BINGO</text>
+  <text x="262" y="82" fill="#565f89" font-size="9">中央FREEなし・タップで穴あけ</text>
+  <rect x="382" y="46" width="82" height="28" rx="14" fill="#24283b" stroke="#ff9e64"/>
+  <text x="423" y="65" text-anchor="middle" fill="#ff9e64" font-size="11" font-weight="bold">リーチ</text>
+  <!-- labels -->
+  <g fill="#7aa2f7" font-size="12" font-weight="bold" text-anchor="middle">
+    <text x="284" y="112">B</text><text x="327" y="112">I</text><text x="370" y="112">N</text><text x="413" y="112">G</text><text x="456" y="112">O</text>
+  </g>
+  <!-- grid 5x5 -->
+  <g font-size="12" text-anchor="middle" font-weight="bold">
+    <!-- row1 -->
+    <rect x="264" y="122" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="284" y="147" fill="#16161e">3</text>
+    <rect x="307" y="122" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="327" y="147" fill="#c0caf5">22</text>
+    <rect x="350" y="122" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="370" y="147" fill="#16161e">41</text>
+    <rect x="393" y="122" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="413" y="147" fill="#c0caf5">48</text>
+    <rect x="436" y="122" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="456" y="147" fill="#c0caf5">67</text>
+    <!-- row2 -->
+    <rect x="264" y="165" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="284" y="190" fill="#c0caf5">9</text>
+    <rect x="307" y="165" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="327" y="190" fill="#16161e">18</text>
+    <rect x="350" y="165" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="370" y="190" fill="#16161e">35</text>
+    <rect x="393" y="165" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="413" y="190" fill="#c0caf5">52</text>
+    <rect x="436" y="165" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="456" y="190" fill="#c0caf5">75</text>
+    <!-- row3 -->
+    <rect x="264" y="208" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="284" y="233" fill="#c0caf5">14</text>
+    <rect x="307" y="208" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="327" y="233" fill="#c0caf5">27</text>
+    <rect x="350" y="208" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="370" y="233" fill="#16161e">39</text>
+    <rect x="393" y="208" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="413" y="233" fill="#16161e">57</text>
+    <rect x="436" y="208" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="456" y="233" fill="#c0caf5">62</text>
+    <!-- row4 -->
+    <rect x="264" y="251" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="284" y="276" fill="#16161e">6</text>
+    <rect x="307" y="251" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="327" y="276" fill="#c0caf5">30</text>
+    <rect x="350" y="251" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="370" y="276" fill="#c0caf5">44</text>
+    <rect x="393" y="251" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="413" y="276" fill="#c0caf5">50</text>
+    <rect x="436" y="251" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="456" y="276" fill="#16161e">71</text>
+    <!-- row5 -->
+    <rect x="264" y="294" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="284" y="319" fill="#c0caf5">11</text>
+    <rect x="307" y="294" width="40" height="40" rx="9" fill="#7aa2f7"/><text x="327" y="319" fill="#16161e">25</text>
+    <rect x="350" y="294" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="370" y="319" fill="#c0caf5">33</text>
+    <rect x="393" y="294" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="413" y="319" fill="#c0caf5">46</text>
+    <rect x="436" y="294" width="40" height="40" rx="9" fill="#24283b" stroke="#414868"/><text x="456" y="319" fill="#c0caf5">70</text>
+  </g>
+  <!-- reset -->
+  <rect x="264" y="386" width="212" height="40" rx="11" fill="#1f2335" stroke="#414868"/>
+  <text x="370" y="411" text-anchor="middle" fill="#f7768e" font-size="12" font-weight="bold">カードをリセット</text>
+
+  <!-- annotations -->
+  <g font-size="12.5" fill="#a9b1d6">
+    <text x="20" y="60">① タイトルと注記</text>
+    <text x="20" y="150">③ 5×5の盤面</text>
+    <text x="20" y="170" font-size="11" fill="#565f89">タップで開閉トグル</text>
+    <text x="20" y="190" font-size="11" fill="#565f89">開いたマスは青</text>
+    <text x="530" y="60">② ステータス</text>
+    <text x="530" y="80" font-size="11" fill="#565f89">通常/リーチ/BINGO!</text>
+    <text x="530" y="98" font-size="11" fill="#565f89">を自動判定で表示</text>
+    <text x="530" y="404">④ リセット</text>
+    <text x="530" y="424" font-size="11" fill="#565f89">確認ダイアログ付き</text>
+  </g>
+  <g stroke="#565f89" stroke-width="1" stroke-dasharray="3 3">
+    <line x1="130" y1="56" x2="255" y2="56"/>
+    <line x1="120" y1="146" x2="260" y2="146"/>
+    <line x1="526" y1="56" x2="468" y2="56"/>
+    <line x1="526" y1="400" x2="480" y2="400"/>
+  </g>
+</svg>
+<figcaption>図1-2: 完成アプリの画面構成(<a href="../app/index.html">実物はこちら</a>)</figcaption>
+</figure>
+
+<p>機能要件との対応は次のとおりです(要件定義書 Elm版より)。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>ID</th><th>要件</th><th>実装箇所</th></tr>
+  <tr><td>FR-01</td><td>カード生成(75球・5×5・中央FREEなし・列範囲B/I/N/G/O)</td><td><code>Card.elm</code></td></tr>
+  <tr><td>FR-02</td><td>タップで穴あけトグル</td><td><code>Main.elm</code></td></tr>
+  <tr><td>FR-03</td><td>localStorageで保存・復元</td><td><code>Storage.elm</code> + <code>Ports.elm</code> + JS</td></tr>
+  <tr><td>FR-04</td><td>12ライン自動判定(リーチ/BINGO!)</td><td><code>Judge.elm</code></td></tr>
+  <tr><td>FR-05</td><td>初回ビンゴ演出</td><td><code>Main.elm</code> + CSS</td></tr>
+  <tr><td>FR-06</td><td>確認付きリセット</td><td><code>Main.elm</code></td></tr>
+  <tr><td>FR-07</td><td>司会用抽選画面(オプション)</td><td>スコープ外(既存抽選アプリで代替)</td></tr>
+</table>
+</div>
+
+<h2 id="setup"><span class="h-no">1.4</span>環境構築</h2>
+
+<p>
+  Node.js が入っていれば、Elm のインストールは npm 一発です(macOS の場合。公式インストーラもあります)。
+</p>
+
+<pre><code class="language-bash"># Elm コンパイラのインストール
+npm install -g elm
+
+# バージョン確認(0.19.1 と表示されればOK)
+elm --version</code></pre>
+
+<div class="callout callout--tip">
+  <span class="callout__label">TIP</span>
+  <p>
+    エディタは VS Code +「Elm」拡張(elm-tooling製)がおすすめです。
+    型エラーのインライン表示・フォーマッタ(elm-format)・補完が揃います。
+    コードスタイルはコミュニティ全体が elm-format の出力に統一されているので、「スタイル論争」自体が存在しません。
+  </p>
+</div>
+
+<h3 id="repl">30秒だけ触ってみる</h3>
+
+<p><code>elm repl</code> で対話環境が起動します。第2章の文法はここで試しながら読むと定着が早いです。</p>
+
+<pre><code class="language-bash">$ elm repl
+&gt; 1 + 2
+3 : number
+
+&gt; String.repeat 3 "bingo!"
+"bingo!bingo!bingo!" : String
+
+&gt; List.range 1 15
+[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] : List Int</code></pre>
+
+<h2 id="run-quick"><span class="h-no">1.5</span>この教材のアプリを動かす</h2>
+
+<p>ソース一式は <code>app/</code> フォルダにあり、<strong>コンパイル済みの <code>elm.js</code> を同梱している</strong>ので、まずはビルドなしで動かせます。</p>
+
+<ol>
+  <li><strong>そのまま開く</strong> — <a href="../app/index.html"><code>app/index.html</code></a> をブラウザで開くだけ。スマホ表示の確認は、開発者ツールのデバイスモードが手軽です。</li>
+  <li><strong>書き換えて試す</strong> — <code>app/src/</code> の <code>.elm</code> を編集したら、再コンパイルして再読み込みします。</li>
+</ol>
+
+<pre><code class="language-bash">cd app
+
+# src を編集したら再ビルド(elm.js が上書き生成される)
+elm make src/Main.elm --output=elm.js
+
+# localStorage を確実に使うためローカルサーバ経由が無難
+python3 -m http.server 8000
+# → http://localhost:8000 を開く</code></pre>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE</span>
+  <p>
+    初回の <code>elm make</code> は依存パッケージ(elm/core など8個)を自動ダウンロードします。
+    以後はキャッシュされるのでオフラインでもビルドできます。
+  </p>
+</div>
+
+<h2 id="how-to-read"><span class="h-no">1.6</span>この教材の読み進め方</h2>
+
+<ul>
+  <li><strong>基礎編(02〜06)</strong>は文法書ではなく「このアプリを読むのに必要な知識だけ」を、実際のアプリのコード片を例に説明します。</li>
+  <li><strong>実装解説編(07〜13)</strong>は <code>app/src/</code> の実コードを全行掲載し、設計判断の「なぜ」まで踏み込みます。掲載コードは同梱ソースと完全に同一です。</li>
+  <li>各章末の<strong>演習</strong>は「コンパイラに怒られながら直す」練習です。Elmのエラーメッセージは長文ですが、必ず解決方法まで書いてあるので読み飛ばさないでください。</li>
+  <li>コードブロック左上のファイル名ラベルは <code>app/</code> からの相対パスです。</li>
+</ul>
+
+<nav class="pager">
+  <a href="../index.html"><span class="dir">← 前へ</span>ホーム・全体目次</a>
+  <a href="02-syntax.html" class="pager__next"><span class="dir">次へ →</span>02 基礎文法</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

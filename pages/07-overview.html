@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 アプリ全体設計 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 07</span>
+<h1>アプリ全体設計 — 実装解説編の地図</h1>
+<p class="lead">
+  コードに潜る前に、全体の見取り図を渡します。モジュールが5つ、境界が2つ、Msgが7つ。
+  この章の図表に迷ったら戻ってきてください。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#requirements">実装する要件(再掲)</a></li>
+    <li><a href="#modules">モジュール構成 — 5つの部品と依存関係</a></li>
+    <li><a href="#file-tree">ファイルツリー</a></li>
+    <li><a href="#data-flow">データフロー全体図 — 起動とタップ</a></li>
+    <li><a href="#model-design">Model設計 — 何を持ち、何を持たないか</a></li>
+    <li><a href="#msg-catalog">Msgカタログ — 7つの出来事</a></li>
+    <li><a href="#reading-order">ここからの読み方</a></li>
+  </ol>
+</nav>
+
+<h2 id="requirements"><span class="h-no">7.1</span>実装する要件(再掲)</h2>
+
+<div class="table-scroll">
+<table>
+  <tr><th>ID</th><th>要件</th><th>担当</th></tr>
+  <tr><td>FR-01</td><td>カード生成: 75球・5×5の25マス全てに数字(<strong>中央FREEなし</strong>)。列範囲 B:1-15 / I:16-30 / N:31-45 / G:46-60 / O:61-75、列内重複なし</td><td><code>Card.elm</code></td></tr>
+  <tr><td>FR-02</td><td>マスのタップで開閉トグル</td><td><code>Main.elm</code></td></tr>
+  <tr><td>FR-03</td><td>カードと穴あけ状態をlocalStorageに保存、再訪時に復元</td><td><code>Storage.elm</code> / <code>Ports.elm</code> / グルーJS</td></tr>
+  <tr><td>FR-04</td><td>12ライン監視でリーチ/BINGO!を自動判定・表示</td><td><code>Judge.elm</code></td></tr>
+  <tr><td>FR-05</td><td>初回ビンゴ達成時の演出</td><td><code>Main.elm</code> + CSS</td></tr>
+  <tr><td>FR-06</td><td>確認付きリセット(新カード再発行)</td><td><code>Main.elm</code></td></tr>
+</table>
+</div>
+
+<p>
+  非機能面は「スマホ専用(縦持ち・44px以上のタップ領域・dvh対応)」「ランタイム外部ライブラリなし」
+  「サーバー状態なし(全部クライアント)」。UIの詳細は<a href="12-ui-css.html">第12章</a>で扱います。
+</p>
+
+<h2 id="modules"><span class="h-no">7.2</span>モジュール構成 — 5つの部品と依存関係</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="モジュール依存図。MainがCard、Judge、Storage、Portsを使う。CardはRandomを、StorageはJson.Decode/Encodeを使う。PortsはグルーJSとつながる">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <!-- Main -->
+  <rect x="250" y="24" width="220" height="72" rx="14" fill="#24283b" stroke="#e0af68" stroke-width="2"/>
+  <text x="360" y="55" text-anchor="middle" fill="#e0af68" font-size="16" font-weight="bold" font-family="monospace">Main.elm</text>
+  <text x="360" y="78" text-anchor="middle" fill="#a9b1d6" font-size="12">TEAの配線・update・view</text>
+
+  <!-- arrows down -->
+  <g stroke="#565f89" stroke-width="1.5" fill="none">
+    <path d="M 290 96 Q 130 130 105 166" marker-end="url(#ab)"/>
+    <path d="M 340 96 L 278 166" marker-end="url(#ab)"/>
+    <path d="M 390 96 L 448 166" marker-end="url(#ab)"/>
+    <path d="M 430 96 Q 590 130 617 166" marker-end="url(#ab)"/>
+  </g>
+
+  <!-- Card -->
+  <rect x="20" y="170" width="170" height="88" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="105" y="200" text-anchor="middle" fill="#7aa2f7" font-size="14" font-weight="bold" font-family="monospace">Card.elm</text>
+  <text x="105" y="222" text-anchor="middle" fill="#a9b1d6" font-size="11.5">カード生成(FR-01)</text>
+  <text x="105" y="242" text-anchor="middle" fill="#565f89" font-size="11">純粋 + Generator</text>
+
+  <!-- Judge -->
+  <rect x="196" y="170" width="164" height="88" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="278" y="200" text-anchor="middle" fill="#9ece6a" font-size="14" font-weight="bold" font-family="monospace">Judge.elm</text>
+  <text x="278" y="222" text-anchor="middle" fill="#a9b1d6" font-size="11.5">12ライン判定(FR-04)</text>
+  <text x="278" y="242" text-anchor="middle" fill="#565f89" font-size="11">完全に純粋</text>
+
+  <!-- Storage -->
+  <rect x="366" y="170" width="164" height="88" rx="12" fill="#24283b" stroke="#7dcfff" stroke-width="1.5"/>
+  <text x="448" y="200" text-anchor="middle" fill="#7dcfff" font-size="14" font-weight="bold" font-family="monospace">Storage.elm</text>
+  <text x="448" y="222" text-anchor="middle" fill="#a9b1d6" font-size="11.5">JSON変換・検証(FR-03)</text>
+  <text x="448" y="242" text-anchor="middle" fill="#565f89" font-size="11">完全に純粋</text>
+
+  <!-- Ports -->
+  <rect x="536" y="170" width="164" height="88" rx="12" fill="#24283b" stroke="#ff9e64" stroke-width="1.5"/>
+  <text x="618" y="200" text-anchor="middle" fill="#ff9e64" font-size="14" font-weight="bold" font-family="monospace">Ports.elm</text>
+  <text x="618" y="222" text-anchor="middle" fill="#a9b1d6" font-size="11.5">JSへの出口(FR-03)</text>
+  <text x="618" y="242" text-anchor="middle" fill="#565f89" font-size="11">port宣言のみ5行</text>
+
+  <!-- lower deps -->
+  <g stroke="#565f89" stroke-width="1.5" fill="none">
+    <path d="M 105 258 L 105 300" marker-end="url(#ab)"/>
+    <path d="M 448 258 L 448 300" marker-end="url(#ab)"/>
+    <path d="M 618 258 L 618 300" marker-end="url(#ab)"/>
+  </g>
+
+  <rect x="30" y="304" width="150" height="54" rx="10" fill="#1f2335" stroke="#414868"/>
+  <text x="105" y="327" text-anchor="middle" fill="#bb9af7" font-size="12" font-family="monospace">elm/random</text>
+  <text x="105" y="346" text-anchor="middle" fill="#565f89" font-size="10.5">Generator</text>
+
+  <rect x="373" y="304" width="150" height="54" rx="10" fill="#1f2335" stroke="#414868"/>
+  <text x="448" y="327" text-anchor="middle" fill="#bb9af7" font-size="12" font-family="monospace">elm/json</text>
+  <text x="448" y="346" text-anchor="middle" fill="#565f89" font-size="10.5">Decode / Encode</text>
+
+  <rect x="543" y="304" width="150" height="54" rx="10" fill="#1f2335" stroke="#f7768e"/>
+  <text x="618" y="327" text-anchor="middle" fill="#f7768e" font-size="12">グルーJS</text>
+  <text x="618" y="346" text-anchor="middle" fill="#565f89" font-size="10.5">localStorage読み書き</text>
+
+  <text x="20" y="404" fill="#565f89" font-size="12">Card・Judge・Storage は互いを知らない(依存ゼロ)。つなぐのはMainだけ、という星形の構成。</text>
+</svg>
+<figcaption>図7-1: モジュール依存図。ロジック3兄弟(Card/Judge/Storage)は独立していて、単体で理解・検証できる</figcaption>
+</figure>
+
+<div class="table-scroll">
+<table>
+  <tr><th>モジュール</th><th>行数(約)</th><th>責務</th><th>公開API</th></tr>
+  <tr><td><code>Main.elm</code></td><td>330</td><td>TEA配線・update・view。「つなぐ」だけでロジックを持たない</td><td><code>main</code></td></tr>
+  <tr><td><code>Card.elm</code></td><td>90</td><td>カード生成のGenerator(FR-01)</td><td><code>Card</code>, <code>generator</code>, <code>columnLabels</code>, <code>columnRange</code></td></tr>
+  <tr><td><code>Judge.elm</code></td><td>75</td><td>12ライン定義とステータス導出(FR-04)</td><td><code>Status(..)</code>, <code>status</code>, <code>lines</code></td></tr>
+  <tr><td><code>Storage.elm</code></td><td>85</td><td>保存スキーマのencode/decode(FR-03)</td><td><code>Saved</code>, <code>encode</code>, <code>decoder</code></td></tr>
+  <tr><td><code>Ports.elm</code></td><td>5</td><td>JS境界のport宣言</td><td><code>saveState</code></td></tr>
+  <tr><td><code>Verify.elm</code></td><td>170</td><td>(開発用)ロジックの自動検証。配布物には不要</td><td>—</td></tr>
+</table>
+</div>
+
+<h2 id="file-tree"><span class="h-no">7.3</span>ファイルツリー</h2>
+
+<pre><code class="language-bash">app/
+├── elm.json          # プロジェクト定義(依存パッケージ・ソースの場所)
+├── index.html        # マウント先div + elm.js読み込み + グルーJS(約20行)
+├── style.css         # モバイル専用UI(TokyoNightテーマ)
+├── elm.js            # ★ビルド成果物(elm make が生成。同梱済み)
+└── src/
+    ├── Main.elm      # TEAの配線(第11章)
+    ├── Card.elm      # カード生成(第8章)
+    ├── Judge.elm     # ライン判定(第9章)
+    ├── Storage.elm   # 保存と復元(第10章)
+    ├── Ports.elm     # JS境界(第6章で解説済み)
+    └── Verify.elm    # ロジック検証ワーカー(第13章おまけ)</code></pre>
+
+<h2 id="data-flow"><span class="h-no">7.4</span>データフロー全体図 — 起動とタップ</h2>
+
+<p>アプリの動きは実質2本の流れに集約されます。<strong>起動フロー</strong>(1回)と<strong>タップフロー</strong>(何度も)です。</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="起動フローとタップフローの全体図。起動時はflagsをデコードして復元または新規生成。タップ時はCellTappedがupdateに届き、toggleとJudge.statusを経て新Modelと保存Cmdが生まれ、画面とlocalStorageに反映される">
+  <defs>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+    <marker id="acg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ece6a"/>
+    </marker>
+  </defs>
+
+  <!-- 起動フロー -->
+  <text x="20" y="34" fill="#7dcfff" font-size="14" font-weight="bold">■ 起動フロー(1回だけ)</text>
+
+  <rect x="20" y="50" width="180" height="52" rx="10" fill="#24283b" stroke="#f7768e"/>
+  <text x="110" y="72" text-anchor="middle" fill="#c0caf5" font-size="12">localStorage</text>
+  <text x="110" y="90" text-anchor="middle" fill="#565f89" font-size="10.5">JSON文字列 or 無し</text>
+
+  <line x1="200" y1="76" x2="252" y2="76" stroke="#565f89" stroke-width="1.5" marker-end="url(#ac)"/>
+  <text x="226" y="66" text-anchor="middle" fill="#565f89" font-size="10.5">flags</text>
+
+  <rect x="256" y="50" width="180" height="52" rx="10" fill="#24283b" stroke="#7dcfff"/>
+  <text x="346" y="72" text-anchor="middle" fill="#7dcfff" font-size="12" font-family="monospace">init + decoder</text>
+  <text x="346" y="90" text-anchor="middle" fill="#565f89" font-size="10.5">Storage.decoder で検証</text>
+
+  <path d="M 436 66 Q 490 50 540 60" fill="none" stroke="#9ece6a" stroke-width="1.5" marker-end="url(#acg)"/>
+  <text x="500" y="44" text-anchor="middle" fill="#9ece6a" font-size="11">Ok saved</text>
+  <path d="M 436 90 Q 490 108 540 118" fill="none" stroke="#f7768e" stroke-width="1.5" marker-end="url(#ac)"/>
+  <text x="500" y="124" text-anchor="middle" fill="#f7768e" font-size="11">Err(初回/破損)</text>
+
+  <rect x="544" y="40" width="156" height="46" rx="10" fill="#1f2335" stroke="#9ece6a"/>
+  <text x="622" y="60" text-anchor="middle" fill="#9ece6a" font-size="11.5">同じカードを復元</text>
+  <text x="622" y="77" text-anchor="middle" fill="#565f89" font-size="10">リロードしても続きから</text>
+
+  <rect x="544" y="100" width="156" height="46" rx="10" fill="#1f2335" stroke="#e0af68"/>
+  <text x="622" y="120" text-anchor="middle" fill="#e0af68" font-size="11.5">新カード生成Cmd</text>
+  <text x="622" y="137" text-anchor="middle" fill="#565f89" font-size="10">乱数+時刻 → GotCard/GotTime</text>
+
+  <!-- 区切り -->
+  <line x1="20" y1="180" x2="700" y2="180" stroke="#2f3549" stroke-width="1"/>
+
+  <!-- タップフロー -->
+  <text x="20" y="214" fill="#e0af68" font-size="14" font-weight="bold">■ タップフロー(ゲーム中ずっと)</text>
+
+  <rect x="20" y="234" width="160" height="52" rx="10" fill="#24283b" stroke="#7aa2f7"/>
+  <text x="100" y="256" text-anchor="middle" fill="#c0caf5" font-size="12">マスをタップ</text>
+  <text x="100" y="274" text-anchor="middle" fill="#565f89" font-size="10.5">7番マスだとすると</text>
+
+  <line x1="180" y1="260" x2="240" y2="260" stroke="#565f89" stroke-width="1.5" marker-end="url(#ac)"/>
+  <text x="210" y="250" text-anchor="middle" fill="#f7768e" font-size="11" font-family="monospace">Msg</text>
+
+  <rect x="244" y="234" width="200" height="52" rx="10" fill="#24283b" stroke="#f7768e"/>
+  <text x="344" y="266" text-anchor="middle" fill="#f7768e" font-size="13" font-family="monospace" font-weight="bold">CellTapped 7</text>
+
+  <line x1="344" y1="286" x2="344" y2="322" stroke="#565f89" stroke-width="1.5" marker-end="url(#ac)"/>
+
+  <rect x="140" y="326" width="410" height="150" rx="12" fill="#1f2335" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="345" y="352" text-anchor="middle" fill="#bb9af7" font-size="13" font-weight="bold" font-family="monospace">update(全部純粋な計算)</text>
+  <g font-size="11.5" font-family="monospace">
+    <text x="164" y="380" fill="#a9b1d6">punched' = toggle 7 punched</text>
+    <text x="164" y="404" fill="#a9b1d6">before/after = Judge.status …</text>
+    <text x="164" y="428" fill="#a9b1d6">celebrating = ビンゴになった瞬間か</text>
+    <text x="164" y="452" fill="#a9b1d6">return ( 新Model, save 新Model )</text>
+  </g>
+
+  <path d="M 240 476 Q 160 512 120 528" fill="none" stroke="#9ece6a" stroke-width="2" marker-end="url(#acg)"/>
+  <text x="150" y="500" text-anchor="middle" fill="#9ece6a" font-size="11">新Model</text>
+  <path d="M 450 476 Q 530 512 570 528" fill="none" stroke="#ff9e64" stroke-width="2" marker-end="url(#ac)"/>
+  <text x="540" y="500" text-anchor="middle" fill="#ff9e64" font-size="11">Cmd(保存依頼)</text>
+
+  <rect x="20" y="532" width="240" height="60" rx="10" fill="#24283b" stroke="#9ece6a"/>
+  <text x="140" y="556" text-anchor="middle" fill="#9ece6a" font-size="12">view が再実行され</text>
+  <text x="140" y="576" text-anchor="middle" fill="#a9b1d6" font-size="11.5">マスの色・ステータスが更新</text>
+
+  <rect x="460" y="532" width="240" height="60" rx="10" fill="#24283b" stroke="#ff9e64"/>
+  <text x="580" y="556" text-anchor="middle" fill="#ff9e64" font-size="12">ports → グルーJS</text>
+  <text x="580" y="576" text-anchor="middle" fill="#a9b1d6" font-size="11.5">localStorageへ保存</text>
+</svg>
+<figcaption>図7-2: データフロー全体図。この2本の流れが読めれば、アプリの動作はすべて説明できる</figcaption>
+</figure>
+
+<h2 id="model-design"><span class="h-no">7.5</span>Model設計 — 何を持ち、何を持たないか</h2>
+
+<div class="table-scroll">
+<table>
+  <tr><th>フィールド</th><th>型</th><th>役割</th><th>永続化</th></tr>
+  <tr><td><code>grid</code></td><td><code>Card</code>(=<code>Array Int</code>)</td><td>25マスの数字(行優先)</td><td>する</td></tr>
+  <tr><td><code>punched</code></td><td><code>Array Bool</code></td><td>25マスの開閉</td><td>する</td></tr>
+  <tr><td><code>createdAt</code></td><td><code>String</code></td><td>カード発行日時(ISO8601)</td><td>する</td></tr>
+  <tr><td><code>confirmingReset</code></td><td><code>Bool</code></td><td>リセット確認ダイアログ表示中か</td><td>しない(UI一時状態)</td></tr>
+  <tr><td><code>celebrating</code></td><td><code>Bool</code></td><td>ビンゴ演出表示中か</td><td>しない(UI一時状態)</td></tr>
+</table>
+</div>
+
+<p>設計判断は3つあります。</p>
+
+<ul>
+  <li><strong>ステータス(リーチ/ビンゴ)は持たない</strong> — <code>punched</code> から常に計算する<a href="05-tea.html#derived-state">導出状態</a>。</li>
+  <li><strong>永続化するのは「ゲームの事実」だけ</strong> — ダイアログの開閉のような一時的なUI状態は保存しない。だから <code>Storage.Saved</code> はModelの部分集合(<code>createdAt</code>/<code>grid</code>/<code>punched</code>)になっています。</li>
+  <li><strong><code>grid</code> と <code>punched</code> を分ける</strong> — 「マス=数字+開閉のレコードの配列」という設計もあり得ますが、判定は開閉だけ・保存は形が単純・生成は数字だけ、と用途ごとに独立しているため、平行な2本のArrayの方が各モジュールの入力が最小になります。</li>
+</ul>
+
+<h2 id="msg-catalog"><span class="h-no">7.6</span>Msgカタログ — 7つの出来事</h2>
+
+<p>第5章演習3の答え合わせも兼ねて、全Msgの発生源と応答をまとめます。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>Msg</th><th>発生源</th><th>updateの応答</th><th>Cmd</th></tr>
+  <tr><td><code>CellTapped Int</code></td><td>ユーザー(マスをタップ)</td><td>開閉トグル+ビンゴ遷移検出</td><td>保存</td></tr>
+  <tr><td><code>GotCard Card</code></td><td>ランタイム(乱数の結果)</td><td>新盤面をセット、穴あけ全消し</td><td>保存</td></tr>
+  <tr><td><code>GotTime Time.Posix</code></td><td>ランタイム(時刻の結果)</td><td><code>createdAt</code> を記録</td><td>保存</td></tr>
+  <tr><td><code>ResetRequested</code></td><td>ユーザー(リセットボタン)</td><td>確認ダイアログを開く</td><td>なし</td></tr>
+  <tr><td><code>ResetCancelled</code></td><td>ユーザー(「やめる」)</td><td>ダイアログを閉じる</td><td>なし</td></tr>
+  <tr><td><code>ResetConfirmed</code></td><td>ユーザー(「リセットする」)</td><td>ダイアログを閉じる</td><td>新カード生成+時刻取得</td></tr>
+  <tr><td><code>CelebrationDismissed</code></td><td>ユーザー(演出をタップ)</td><td>演出を閉じる</td><td>なし</td></tr>
+</table>
+</div>
+
+<div class="callout callout--note">
+  <span class="callout__label">読み方のコツ</span>
+  <p>
+    「ユーザー由来のMsg」はviewの <code>onClick</code> から、「ランタイム由来のMsg(Got〜)」はCmdの宛先から逆引きできます。
+    Elmのコードリーディングは<strong>Msg型 → update → view</strong>の順に追うのが定石です。
+  </p>
+</div>
+
+<h2 id="reading-order"><span class="h-no">7.7</span>ここからの読み方</h2>
+
+<p>
+  次章から、ロジック3兄弟を独立に読みます(<a href="08-card.html">08 Card</a> → <a href="09-judge.html">09 Judge</a> → <a href="10-storage.html">10 Storage</a>)。
+  互いに依存しないので、この3章はどの順でも読めます。
+  その後<a href="11-main.html">11 Main</a>で全部が配線される瞬間を見て、<a href="12-ui-css.html">12 UI/CSS</a>・<a href="13-build-deploy.html">13 ビルドと公開</a>で仕上げます。
+</p>
+
+<nav class="pager">
+  <a href="06-json-ports.html"><span class="dir">← 前へ</span>06 JSON・Flags・Ports</a>
+  <a href="08-card.html" class="pager__next"><span class="dir">次へ →</span>08 Card.elm — カード生成</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

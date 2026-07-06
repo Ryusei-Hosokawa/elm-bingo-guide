@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elm × ビンゴ 完全ガイド — ホーム</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="pages/01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="pages/02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="pages/03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="pages/04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="pages/05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="pages/06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="pages/07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="pages/08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="pages/09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="pages/10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="pages/11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="pages/12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="pages/13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+
+<div class="hero">
+  <h1>Elmで作る<span class="accent">ビンゴカードアプリ</span><br>完全ガイド</h1>
+  <p>
+    純粋関数型言語 Elm を「基礎文法ゼロ」の状態から学び、
+    実際に動くスマホ向けビンゴカードアプリを 1 から 10 まで理解することをゴールにした教材です。
+    題材のアプリは、社内イベント用に要件定義したビンゴ(5×5・中央FREEなし・localStorage保存・自動判定)の Elm 実装そのものです。
+  </p>
+  <div class="hero__actions">
+    <a class="button button--primary" href="pages/01-intro.html">第1章から読み始める</a>
+    <a class="button button--ghost" href="app/index.html">完成アプリを触ってみる</a>
+  </div>
+</div>
+
+<h2 id="learning-map">学習マップ</h2>
+<p>
+  前半(基礎編)で言語そのものを、後半(実装解説編)でアプリの実コードを読み解きます。
+  基礎編の例文はすべて後半で登場する実コードの「予告編」になっているので、順番に読むのがおすすめです。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="学習マップ: 01の全体像から基礎編02〜06、実装解説編07〜13へ進む流れ">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <!-- 01 -->
+  <rect x="220" y="16" width="280" height="52" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="360" y="38" text-anchor="middle" fill="#7aa2f7" font-size="14" font-weight="bold">01 Elmと教材の全体像</text>
+  <text x="360" y="57" text-anchor="middle" fill="#a9b1d6" font-size="12">なぜElm? なぜビンゴ? 環境構築</text>
+
+  <line x1="360" y1="68" x2="360" y2="96" stroke="#565f89" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 基礎編 -->
+  <rect x="24" y="100" width="672" height="150" rx="14" fill="#1f2335" stroke="#414868"/>
+  <text x="44" y="128" fill="#bb9af7" font-size="14" font-weight="bold">基礎編 — 言語を学ぶ</text>
+
+  <g font-size="12.5" font-weight="bold">
+    <rect x="44"  y="146" width="116" height="72" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="102" y="176" text-anchor="middle" fill="#c0caf5">02 基礎文法</text>
+    <text x="102" y="196" text-anchor="middle" fill="#565f89" font-size="11" font-weight="normal">関数・パイプ</text>
+
+    <rect x="176" y="146" width="116" height="72" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="234" y="176" text-anchor="middle" fill="#c0caf5">03 型</text>
+    <text x="234" y="196" text-anchor="middle" fill="#565f89" font-size="11" font-weight="normal">Maybe・カスタム型</text>
+
+    <rect x="308" y="146" width="116" height="72" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="366" y="176" text-anchor="middle" fill="#c0caf5">04 コレクション</text>
+    <text x="366" y="196" text-anchor="middle" fill="#565f89" font-size="11" font-weight="normal">List・Array</text>
+
+    <rect x="440" y="146" width="116" height="72" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="498" y="176" text-anchor="middle" fill="#c0caf5">05 TEA</text>
+    <text x="498" y="196" text-anchor="middle" fill="#565f89" font-size="11" font-weight="normal">Model・update</text>
+
+    <rect x="572" y="146" width="116" height="72" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="630" y="176" text-anchor="middle" fill="#c0caf5">06 JSON/Ports</text>
+    <text x="630" y="196" text-anchor="middle" fill="#565f89" font-size="11" font-weight="normal">JSとの境界</text>
+  </g>
+  <g stroke="#565f89" stroke-width="1.5">
+    <line x1="160" y1="182" x2="174" y2="182" marker-end="url(#arrow)"/>
+    <line x1="292" y1="182" x2="306" y2="182" marker-end="url(#arrow)"/>
+    <line x1="424" y1="182" x2="438" y2="182" marker-end="url(#arrow)"/>
+    <line x1="556" y1="182" x2="570" y2="182" marker-end="url(#arrow)"/>
+  </g>
+
+  <line x1="360" y1="250" x2="360" y2="278" stroke="#565f89" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- 実装解説編 -->
+  <rect x="24" y="282" width="672" height="258" rx="14" fill="#1f2335" stroke="#414868"/>
+  <text x="44" y="310" fill="#73daca" font-size="14" font-weight="bold">実装解説編 — アプリを読み解く</text>
+
+  <rect x="250" y="322" width="220" height="46" rx="10" fill="#24283b" stroke="#73daca"/>
+  <text x="360" y="350" text-anchor="middle" fill="#73daca" font-size="12.5" font-weight="bold">07 アプリ全体設計</text>
+
+  <g stroke="#565f89" stroke-width="1.5">
+    <line x1="360" y1="368" x2="140" y2="396" marker-end="url(#arrow)"/>
+    <line x1="360" y1="368" x2="360" y2="396" marker-end="url(#arrow)"/>
+    <line x1="360" y1="368" x2="580" y2="396" marker-end="url(#arrow)"/>
+  </g>
+
+  <g font-size="12.5" font-weight="bold">
+    <rect x="52"  y="400" width="176" height="46" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="140" y="428" text-anchor="middle" fill="#c0caf5">08 Card.elm 生成</text>
+
+    <rect x="272" y="400" width="176" height="46" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="360" y="428" text-anchor="middle" fill="#c0caf5">09 Judge.elm 判定</text>
+
+    <rect x="492" y="400" width="176" height="46" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="580" y="428" text-anchor="middle" fill="#c0caf5">10 Storage.elm 保存</text>
+  </g>
+
+  <g stroke="#565f89" stroke-width="1.5">
+    <line x1="140" y1="446" x2="300" y2="476" marker-end="url(#arrow)"/>
+    <line x1="360" y1="446" x2="345" y2="476" marker-end="url(#arrow)"/>
+    <line x1="580" y1="446" x2="395" y2="476" marker-end="url(#arrow)"/>
+  </g>
+
+  <g font-size="12.5" font-weight="bold">
+    <rect x="240" y="480" width="240" height="44" rx="10" fill="#24283b" stroke="#e0af68"/>
+    <text x="360" y="507" text-anchor="middle" fill="#e0af68">11 Main.elm 全体の配線</text>
+
+    <rect x="52" y="480" width="160" height="44" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="132" y="507" text-anchor="middle" fill="#c0caf5">12 UIとCSS</text>
+
+    <rect x="512" y="480" width="160" height="44" rx="10" fill="#24283b" stroke="#414868"/>
+    <text x="592" y="507" text-anchor="middle" fill="#c0caf5">13 ビルドと公開</text>
+  </g>
+</svg>
+<figcaption>学習マップ: 01 → 基礎編(02〜06) → 実装解説編(07〜13)</figcaption>
+</figure>
+
+<h2 id="chapters">全章の目次</h2>
+<p>各章の主要セクションへはここから直接ジャンプできます。</p>
+
+<ol class="chapter-cards">
+  <li><a href="pages/01-intro.html">
+    <span class="ch-no">CHAPTER 01</span>
+    <span class="ch-title">Elmと教材の全体像</span>
+    <span class="ch-desc">Elmという言語の特徴、ビンゴが題材として優れている理由、環境構築と動かし方。</span>
+    <span class="ch-anchors">→ <a href="pages/01-intro.html#what-is-elm">Elmとは</a> / <a href="pages/01-intro.html#why-bingo">なぜビンゴか</a> / <a href="pages/01-intro.html#app-tour">完成品ツアー</a> / <a href="pages/01-intro.html#setup">環境構築</a></span>
+  </a></li>
+  <li><a href="pages/02-syntax.html">
+    <span class="ch-no">CHAPTER 02</span>
+    <span class="ch-title">基礎文法</span>
+    <span class="ch-desc">値・関数・カリー化・パイプライン・case式など、コードを読むための最小文法。</span>
+    <span class="ch-anchors">→ <a href="pages/02-syntax.html#functions">関数</a> / <a href="pages/02-syntax.html#pipeline">パイプライン</a> / <a href="pages/02-syntax.html#if-case-let">式としての制御構文</a> / <a href="pages/02-syntax.html#js-vs-elm">JSとの対比</a></span>
+  </a></li>
+  <li><a href="pages/03-types.html">
+    <span class="ch-no">CHAPTER 03</span>
+    <span class="ch-title">型システム</span>
+    <span class="ch-desc">type alias・カスタム型・Maybe・Result。「ありえない状態を作れなくする」考え方。</span>
+    <span class="ch-anchors">→ <a href="pages/03-types.html#custom-types">カスタム型</a> / <a href="pages/03-types.html#maybe">Maybe</a> / <a href="pages/03-types.html#no-null">nullが無い世界</a></span>
+  </a></li>
+  <li><a href="pages/04-collections.html">
+    <span class="ch-no">CHAPTER 04</span>
+    <span class="ch-title">List・Array・レコード</span>
+    <span class="ch-desc">map/filter/foldの使い方と、25マスの盤面を1次元Arrayで表すインデックス設計。</span>
+    <span class="ch-anchors">→ <a href="pages/04-collections.html#transform">map/filter/fold</a> / <a href="pages/04-collections.html#grid-index">盤面のインデックス</a> / <a href="pages/04-collections.html#immutability">イミュータブル更新</a></span>
+  </a></li>
+  <li><a href="pages/05-tea.html">
+    <span class="ch-no">CHAPTER 05</span>
+    <span class="ch-title">The Elm Architecture</span>
+    <span class="ch-desc">Model・Msg・update・viewの一方向サイクルと、副作用を扱うCmdの仕組み。</span>
+    <span class="ch-anchors">→ <a href="pages/05-tea.html#big-picture">全体サイクル図</a> / <a href="pages/05-tea.html#cmd">Cmdと副作用</a> / <a href="pages/05-tea.html#derived-state">導出状態</a></span>
+  </a></li>
+  <li><a href="pages/06-json-ports.html">
+    <span class="ch-no">CHAPTER 06</span>
+    <span class="ch-title">JSON・Flags・Ports</span>
+    <span class="ch-desc">JSとの境界のすべて。Decoderによる検証、起動時のFlags、localStorage連携のPorts。</span>
+    <span class="ch-anchors">→ <a href="pages/06-json-ports.html#boundary">境界の思想</a> / <a href="pages/06-json-ports.html#decoder">Decoder</a> / <a href="pages/06-json-ports.html#ports">Ports</a> / <a href="pages/06-json-ports.html#glue-js">グルーJS</a></span>
+  </a></li>
+  <li><a href="pages/07-overview.html">
+    <span class="ch-no">CHAPTER 07</span>
+    <span class="ch-title">アプリ全体設計</span>
+    <span class="ch-desc">要件とモジュール分割、データフロー、Model設計の意図。実装解説編の地図。</span>
+    <span class="ch-anchors">→ <a href="pages/07-overview.html#requirements">要件</a> / <a href="pages/07-overview.html#modules">モジュール構成</a> / <a href="pages/07-overview.html#data-flow">データフロー</a> / <a href="pages/07-overview.html#msg-catalog">Msg一覧</a></span>
+  </a></li>
+  <li><a href="pages/08-card.html">
+    <span class="ch-no">CHAPTER 08</span>
+    <span class="ch-title">Card.elm — カード生成</span>
+    <span class="ch-desc">Random.Generatorの合成でランダムカードを作る。pickの再帰、sequence、行優先変換。</span>
+    <span class="ch-anchors">→ <a href="pages/08-card.html#generator-concept">Generatorとは</a> / <a href="pages/08-card.html#pick">pickの再帰</a> / <a href="pages/08-card.html#to-row-major">行優先変換</a></span>
+  </a></li>
+  <li><a href="pages/09-judge.html">
+    <span class="ch-no">CHAPTER 09</span>
+    <span class="ch-title">Judge.elm — ライン判定</span>
+    <span class="ch-desc">12ラインの定義とリーチ/ビンゴ判定。「数字を見ない判定」という設計の核心。</span>
+    <span class="ch-anchors">→ <a href="pages/09-judge.html#twelve-lines">12ライン</a> / <a href="pages/09-judge.html#status-derivation">判定ロジック</a> / <a href="pages/09-judge.html#transition">状態遷移</a></span>
+  </a></li>
+  <li><a href="pages/10-storage.html">
+    <span class="ch-no">CHAPTER 10</span>
+    <span class="ch-title">Storage.elm — 保存と復元</span>
+    <span class="ch-desc">localStorageスキーマのencode/decode。壊れたデータで起動不能にならない構造。</span>
+    <span class="ch-anchors">→ <a href="pages/10-storage.html#schema">スキーマ</a> / <a href="pages/10-storage.html#decoder">検証デコーダ</a> / <a href="pages/10-storage.html#fallback-flow">復元フロー</a></span>
+  </a></li>
+  <li><a href="pages/11-main.html">
+    <span class="ch-no">CHAPTER 11</span>
+    <span class="ch-title">Main.elm — 全体の配線</span>
+    <span class="ch-desc">init・update・viewの全コードを1行ずつ。タップ1回が画面に反映されるまでの全経路。</span>
+    <span class="ch-anchors">→ <a href="pages/11-main.html#init">init</a> / <a href="pages/11-main.html#update">update</a> / <a href="pages/11-main.html#view-structure">view</a> / <a href="pages/11-main.html#lifecycle">タップの一生</a></span>
+  </a></li>
+  <li><a href="pages/12-ui-css.html">
+    <span class="ch-no">CHAPTER 12</span>
+    <span class="ch-title">UIとモバイルCSS</span>
+    <span class="ch-desc">スマホ専用UIの要件(44px・dvh・safe-area)とTokyoNightテーマ、ビンゴ演出のCSS。</span>
+    <span class="ch-anchors">→ <a href="pages/12-ui-css.html#wireframe">画面構成</a> / <a href="pages/12-ui-css.html#mobile-rules">モバイル要件</a> / <a href="pages/12-ui-css.html#celebration">演出</a></span>
+  </a></li>
+  <li><a href="pages/13-build-deploy.html">
+    <span class="ch-no">CHAPTER 13</span>
+    <span class="ch-title">ビルドと公開</span>
+    <span class="ch-desc">elm makeによるビルドからCloudflare Workersへのデプロイ、当日運用チェックまで。</span>
+    <span class="ch-anchors">→ <a href="pages/13-build-deploy.html#build">ビルド</a> / <a href="pages/13-build-deploy.html#cloudflare">Cloudflare</a> / <a href="pages/13-build-deploy.html#ops-checklist">運用チェック</a></span>
+  </a></li>
+</ol>
+
+<h2 id="prerequisites">前提と使い方</h2>
+<ul>
+  <li><strong>読むだけなら何も要りません。</strong>この <code>index.html</code> をブラウザで開いているだけでOKです。</li>
+  <li><strong>アプリを動かす</strong>: サイドバーの「完成アプリを開く」からコンパイル済みのアプリがそのまま動きます(ビルド不要)。</li>
+  <li><strong>コードを書き換えて試す</strong>: Node.js が入っていれば <code>npm install -g elm</code> だけで始められます(<a href="pages/01-intro.html#setup">第1章の環境構築</a>参照)。ソース一式は <code>app/</code> フォルダにあります。</li>
+  <li>各章末の<strong>演習</strong>は、実際に <code>app/src/</code> を書き換えて動かすことを想定しています。コンパイルエラーはElmでは「敵」ではなく「ガイド」なので、恐れず壊してください。</li>
+</ul>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE</span>
+  <p>
+    この教材のアプリは「ビンゴカードアプリ 要件定義書(Elm版)」の内容
+    (5×5・中央FREEなし・localStorage保存・12ライン自動判定・スマホ専用UI)を忠実に実装したものです。
+    カード生成・判定・保存のロジックは、300枚のランダムカード検証と既知パターンの判定テストを通過済みです。
+  </p>
+</div>
+
+<nav class="pager">
+  <a href="pages/01-intro.html" class="pager__next"><span class="dir">次へ →</span>01 Elmと教材の全体像</a>
+</nav>
+
+</main>
+</div>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

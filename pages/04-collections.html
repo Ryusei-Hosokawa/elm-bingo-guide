@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 List・Array・レコード | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 基礎編</p>
+<span class="chapter-tag">CHAPTER 04</span>
+<h1>List・Array・レコード — 盤面をデータで表す</h1>
+<p class="lead">
+  forループのないElmでは、コレクション操作関数(map / filter / fold)がループの代わりです。
+  この章の最後で、ビンゴ盤面25マスを「1次元Array」で表すこのアプリの中心的なデータ設計に到達します。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#list-basics">List の基本</a></li>
+    <li><a href="#transform">map / filter / fold — ループの代わり</a></li>
+    <li><a href="#array">Array — インデックスアクセスが得意な配列</a></li>
+    <li><a href="#grid-index">盤面のインデックス設計(このアプリの核)</a></li>
+    <li><a href="#immutability">イミュータブルな「更新」の考え方</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="list-basics"><span class="h-no">4.1</span>List の基本</h2>
+
+<p>
+  <code>List</code> はElmで最もよく使うコレクションで、実体は<strong>単方向連結リスト</strong>です。
+  リテラル・連結・要素追加・範囲生成をまず押さえます。
+</p>
+
+<pre><code class="language-elm">labels = [ "B", "I", "N", "G", "O" ]     -- リテラル
+
+[ 1, 2 ] ++ [ 3, 4 ]                     -- [1,2,3,4]  連結
+0 :: [ 1, 2 ]                            -- [0,1,2]    先頭に追加(cons)
+List.range 1 15                          -- [1,2,...,15]
+List.repeat 3 "x"                        -- ["x","x","x"]
+List.length [ 1, 2, 3 ]                  -- 3
+List.head [ 1, 2, 3 ]                    -- Just 1     (空なら Nothing)
+List.drop 2 [ 1, 2, 3, 4 ]               -- [3,4]
+List.take 2 [ 1, 2, 3, 4 ]               -- [1,2]</code></pre>
+
+<p>
+  <code>::</code>(cons)は<a href="08-card.html#pick">カード生成の再帰</a>で、
+  <code>List.head</code> が <code>Maybe</code> を返す性質は<a href="03-types.html#maybe">前章</a>で見たとおりです。
+</p>
+
+<h2 id="transform"><span class="h-no">4.2</span>map / filter / fold — ループの代わり</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="map、filter、foldの図解。mapは全要素を変換、filterは条件を満たす要素だけ残す、foldは全体を1つの値にまとめる">
+  <defs>
+    <marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <!-- map -->
+  <text x="20" y="34" fill="#7aa2f7" font-size="14" font-weight="bold" font-family="monospace">List.map (×10)</text>
+  <text x="250" y="34" fill="#565f89" font-size="12">全要素を同じ関数で変換(数は変わらない)</text>
+  <g font-family="monospace" font-size="13" text-anchor="middle">
+    <rect x="20" y="46" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="40" y="68" fill="#c0caf5">1</text>
+    <rect x="66" y="46" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="86" y="68" fill="#c0caf5">2</text>
+    <rect x="112" y="46" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="132" y="68" fill="#c0caf5">3</text>
+    <line x1="170" y1="63" x2="220" y2="63" stroke="#565f89" stroke-width="1.5" marker-end="url(#a5)"/>
+    <rect x="228" y="46" width="46" height="34" rx="8" fill="#24283b" stroke="#7aa2f7"/><text x="251" y="68" fill="#7aa2f7">10</text>
+    <rect x="280" y="46" width="46" height="34" rx="8" fill="#24283b" stroke="#7aa2f7"/><text x="303" y="68" fill="#7aa2f7">20</text>
+    <rect x="332" y="46" width="46" height="34" rx="8" fill="#24283b" stroke="#7aa2f7"/><text x="355" y="68" fill="#7aa2f7">30</text>
+  </g>
+
+  <!-- filter -->
+  <text x="20" y="134" fill="#9ece6a" font-size="14" font-weight="bold" font-family="monospace">List.filter (偶数?)</text>
+  <text x="250" y="134" fill="#565f89" font-size="12">条件を満たす要素だけ残す(数が減りうる)</text>
+  <g font-family="monospace" font-size="13" text-anchor="middle">
+    <rect x="20" y="146" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="40" y="168" fill="#c0caf5">1</text>
+    <rect x="66" y="146" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="86" y="168" fill="#c0caf5">2</text>
+    <rect x="112" y="146" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="132" y="168" fill="#c0caf5">3</text>
+    <rect x="158" y="146" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="178" y="168" fill="#c0caf5">4</text>
+    <line x1="216" y1="163" x2="266" y2="163" stroke="#565f89" stroke-width="1.5" marker-end="url(#a5)"/>
+    <rect x="274" y="146" width="40" height="34" rx="8" fill="#24283b" stroke="#9ece6a"/><text x="294" y="168" fill="#9ece6a">2</text>
+    <rect x="320" y="146" width="40" height="34" rx="8" fill="#24283b" stroke="#9ece6a"/><text x="340" y="168" fill="#9ece6a">4</text>
+  </g>
+
+  <!-- fold -->
+  <text x="20" y="234" fill="#e0af68" font-size="14" font-weight="bold" font-family="monospace">List.foldl (+) 0</text>
+  <text x="250" y="234" fill="#565f89" font-size="12">左から順に畳み込んで1つの値にする</text>
+  <g font-family="monospace" font-size="13" text-anchor="middle">
+    <rect x="20" y="246" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="40" y="268" fill="#c0caf5">1</text>
+    <rect x="66" y="246" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="86" y="268" fill="#c0caf5">2</text>
+    <rect x="112" y="246" width="40" height="34" rx="8" fill="#24283b" stroke="#414868"/><text x="132" y="268" fill="#c0caf5">3</text>
+    <line x1="170" y1="263" x2="220" y2="263" stroke="#565f89" stroke-width="1.5" marker-end="url(#a5)"/>
+    <text x="240" y="268" fill="#565f89" font-size="12">0+1</text>
+    <line x1="268" y1="263" x2="290" y2="263" stroke="#565f89" stroke-width="1" marker-end="url(#a5)"/>
+    <text x="312" y="268" fill="#565f89" font-size="12">1+2</text>
+    <line x1="340" y1="263" x2="362" y2="263" stroke="#565f89" stroke-width="1" marker-end="url(#a5)"/>
+    <text x="384" y="268" fill="#565f89" font-size="12">3+3</text>
+    <line x1="412" y1="263" x2="434" y2="263" stroke="#565f89" stroke-width="1" marker-end="url(#a5)"/>
+    <rect x="442" y="246" width="46" height="34" rx="8" fill="#24283b" stroke="#e0af68"/><text x="465" y="268" fill="#e0af68">6</text>
+  </g>
+  <text x="20" y="316" fill="#565f89" font-size="12">アキュムレータ(初期値0)に要素を1つずつ混ぜ込んでいくイメージ。JSの reduce と同じ。</text>
+</svg>
+<figcaption>図4-1: 3大コレクション操作。このアプリのロジックはほぼこの3つ+αでできている</figcaption>
+</figure>
+
+<p>アプリで実際に使っている操作を一覧にします。<strong>この表が読めれば実装解説編のコードはすべて読めます。</strong></p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>関数</th><th>型(簡略)</th><th>アプリでの用途</th></tr>
+  <tr><td><code>List.map</code></td><td><code>(a→b) → List a → List b</code></td><td>列番号[0..4] → 各列の抽選器(<a href="08-card.html">08</a>)、12ライン → 各ラインの開栓数(<a href="09-judge.html">09</a>)</td></tr>
+  <tr><td><code>List.filter</code></td><td><code>(a→Bool) → List a → List a</code></td><td>開いているマスだけ残す、5つ揃ったラインだけ数える(<a href="09-judge.html">09</a>)</td></tr>
+  <tr><td><code>List.foldl / foldr</code></td><td><code>(a→b→b) → b → List a → b</code></td><td>Generatorのリストを1つに畳む <code>sequence</code>(<a href="08-card.html#sequence">08</a>)</td></tr>
+  <tr><td><code>List.indexedMap</code></td><td><code>(Int→a→b) → List a → List b</code></td><td>25マスを「インデックス付きで」ボタンに変換(<a href="11-main.html#view-structure">11</a>)</td></tr>
+  <tr><td><code>List.filterMap</code></td><td><code>(a→Maybe b) → List a → List b</code></td><td>Maybeを返す変換をかけつつ Nothing を捨てる(Verify.elm)</td></tr>
+  <tr><td><code>List.concatMap</code></td><td><code>(a→List b) → List a → List b</code></td><td>各カードの検査エラーを平らに集める(Verify.elm)</td></tr>
+  <tr><td><code>List.all</code></td><td><code>(a→Bool) → List a → Bool</code></td><td>列の5つの数字が全て範囲内か(Verify.elm)</td></tr>
+</table>
+</div>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE — forループはどこへ?</span>
+  <p>
+    「N回繰り返す」は <code>List.range 0 (n-1) |&gt; List.map ...</code>、
+    「配列を走査して集計」は fold、と機械的に置き換えられます。
+    繰り返しの<strong>状態管理(ループ変数)をコンパイラ管理に移した</strong>のがコレクション操作だ、と捉えると腑に落ちます。
+  </p>
+</div>
+
+<h2 id="array"><span class="h-no">4.3</span>Array — インデックスアクセスが得意な配列</h2>
+
+<p>
+  <code>List</code> は「i番目を読む」のが苦手です(先頭から辿るのでO(n))。
+  盤面のマスは「タップされたindex番目を反転」「index番目は開いているか」という<strong>ランダムアクセスの塊</strong>なので、
+  このアプリでは <code>Array</code> を使います。
+</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th></th><th>List a</th><th>Array a</th></tr>
+  <tr><td>実体</td><td>連結リスト</td><td>木構造の永続配列</td></tr>
+  <tr><td>i番目を読む</td><td>O(n)</td><td>実質O(1)(O(log n))</td></tr>
+  <tr><td>i番目を差し替え</td><td>不得意</td><td>実質O(1)で<strong>新しいArray</strong>を返す</td></tr>
+  <tr><td>先頭に足す/パターンマッチ</td><td>得意(<code>::</code>)</td><td>不得意</td></tr>
+  <tr><td>アプリでの担当</td><td>生成・判定の中間データ</td><td><code>grid</code>(数字25個)と <code>punched</code>(開閉25個)</td></tr>
+</table>
+</div>
+
+<span class="file-label">アプリで使っているArray API</span>
+<pre><code class="language-elm">Array.repeat 25 False        -- False×25(初期の穴あけ状態)
+Array.get 12 punched         -- Maybe Bool(12番マスは開いてる?)
+Array.set 12 True punched    -- 12番だけTrueにした新しいArray
+Array.fromList [ 1, 2, 3 ]   -- List → Array
+Array.toList grid            -- Array → List(map系はListが豊富なので変換して使う)
+Array.length grid            -- 25
+Array.empty                  -- 空(起動直後の一瞬だけ登場)</code></pre>
+
+<h2 id="grid-index"><span class="h-no">4.4</span>盤面のインデックス設計(このアプリの核)</h2>
+
+<p>
+  5×5の盤面を「2次元配列」ではなく<strong>長さ25の1次元Array</strong>で持ちます。
+  行(row)と列(col)からインデックスへの変換は掛け算と足し算だけです。
+  この設計により、保存(JSON)も判定(ライン定義)も描画(indexedMap)も、全部「フラットな25要素」で統一されます。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="5×5盤面のインデックス図。行優先で0から24を割り当て、index = row × 5 + col で計算する">
+  <!-- grid -->
+  <g font-family="monospace" text-anchor="middle">
+    <!-- header -->
+    <g fill="#7aa2f7" font-size="14" font-weight="bold">
+      <text x="121" y="52">B</text><text x="185" y="52">I</text><text x="249" y="52">N</text><text x="313" y="52">G</text><text x="377" y="52">O</text>
+    </g>
+    <g fill="#565f89" font-size="11">
+      <text x="121" y="32">col 0</text><text x="185" y="32">col 1</text><text x="249" y="32">col 2</text><text x="313" y="32">col 3</text><text x="377" y="32">col 4</text>
+    </g>
+    <!-- rows -->
+    <g fill="#565f89" font-size="11" text-anchor="end">
+      <text x="80" y="98">row 0</text><text x="80" y="162">row 1</text><text x="80" y="226">row 2</text><text x="80" y="290">row 3</text><text x="80" y="354">row 4</text>
+    </g>
+  </g>
+  <g font-family="monospace" font-size="16" font-weight="bold" text-anchor="middle">
+    <!-- 25 cells -->
+    <g>
+      <rect x="92" y="62" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="121" y="98" fill="#c0caf5">0</text>
+      <rect x="156" y="62" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="185" y="98" fill="#c0caf5">1</text>
+      <rect x="220" y="62" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="249" y="98" fill="#c0caf5">2</text>
+      <rect x="284" y="62" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="313" y="98" fill="#c0caf5">3</text>
+      <rect x="348" y="62" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="377" y="98" fill="#c0caf5">4</text>
+
+      <rect x="92" y="126" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="121" y="162" fill="#c0caf5">5</text>
+      <rect x="156" y="126" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="185" y="162" fill="#c0caf5">6</text>
+      <rect x="220" y="126" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="249" y="162" fill="#c0caf5">7</text>
+      <rect x="284" y="126" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="313" y="162" fill="#c0caf5">8</text>
+      <rect x="348" y="126" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="377" y="162" fill="#c0caf5">9</text>
+
+      <rect x="92" y="190" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="121" y="226" fill="#c0caf5">10</text>
+      <rect x="156" y="190" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="185" y="226" fill="#c0caf5">11</text>
+      <rect x="220" y="190" width="58" height="58" rx="10" fill="#1f2335" stroke="#e0af68" stroke-width="2"/><text x="249" y="226" fill="#e0af68">12</text>
+      <rect x="284" y="190" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="313" y="226" fill="#c0caf5">13</text>
+      <rect x="348" y="190" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="377" y="226" fill="#c0caf5">14</text>
+
+      <rect x="92" y="254" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="121" y="290" fill="#c0caf5">15</text>
+      <rect x="156" y="254" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="185" y="290" fill="#c0caf5">16</text>
+      <rect x="220" y="254" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="249" y="290" fill="#c0caf5">17</text>
+      <rect x="284" y="254" width="58" height="58" rx="10" fill="#24283b" stroke="#7dcfff" stroke-width="2"/><text x="313" y="290" fill="#7dcfff">18</text>
+      <rect x="348" y="254" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="377" y="290" fill="#c0caf5">19</text>
+
+      <rect x="92" y="318" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="121" y="354" fill="#c0caf5">20</text>
+      <rect x="156" y="318" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="185" y="354" fill="#c0caf5">21</text>
+      <rect x="220" y="318" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="249" y="354" fill="#c0caf5">22</text>
+      <rect x="284" y="318" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="313" y="354" fill="#c0caf5">23</text>
+      <rect x="348" y="318" width="58" height="58" rx="10" fill="#24283b" stroke="#414868"/><text x="377" y="354" fill="#c0caf5">24</text>
+    </g>
+  </g>
+
+  <!-- formulas -->
+  <g font-size="13.5" font-family="monospace">
+    <text x="440" y="120" fill="#9ece6a">index = row * 5 + col</text>
+    <text x="440" y="150" fill="#565f89" font-size="12">逆変換:</text>
+    <text x="440" y="176" fill="#7dcfff">row = index // 5</text>
+    <text x="440" y="202" fill="#7dcfff">col = modBy 5 index</text>
+
+    <text x="440" y="250" fill="#e0af68" font-size="12.5">例: 中央マス</text>
+    <text x="440" y="274" fill="#e0af68" font-size="12.5">row 2, col 2 → 2*5+2 = 12</text>
+
+    <text x="440" y="316" fill="#7dcfff" font-size="12.5">例: index 18</text>
+    <text x="440" y="340" fill="#7dcfff" font-size="12.5">row = 18//5 = 3</text>
+    <text x="440" y="364" fill="#7dcfff" font-size="12.5">col = modBy 5 18 = 3</text>
+  </g>
+  <text x="92" y="412" fill="#565f89" font-size="12">この番号は Judge.elm の12ライン定義、localStorage の保存形式、view の indexedMap すべてで共通。</text>
+</svg>
+<figcaption>図4-2: 行優先(row-major)のインデックス設計。全モジュールがこの1つの約束の上に乗る</figcaption>
+</figure>
+
+<div class="callout callout--tip">
+  <span class="callout__label">設計の要点</span>
+  <p>
+    「2次元 <code>Array (Array Int)</code> にしない理由」: ネストすると <code>Maybe (Maybe Int)</code> が頻出して煩雑になり、
+    JSONも判定も結局フラットな方が単純だからです。<strong>変換式2つ(<code>//</code> と <code>modBy</code>)を一度決めれば、次元は要らない</strong>—
+    これは他の言語のグリッド系UIでも使える汎用テクニックです。
+  </p>
+</div>
+
+<h2 id="immutability"><span class="h-no">4.5</span>イミュータブルな「更新」の考え方</h2>
+
+<p>
+  <code>Array.set</code> は配列を書き換えず、<strong>1マスだけ違う新しい配列</strong>を返します。
+  「25要素も毎回コピーして遅くないの?」— 内部は木構造の共有(structural sharing)なので、実際にコピーされるのはごく一部です。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Array.setの図解: 元の配列は変化せず、1要素だけ差し替わった新しい配列が返る">
+  <defs>
+    <marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <text x="20" y="36" fill="#a9b1d6" font-size="13" font-family="monospace">punched</text>
+  <g font-family="monospace" font-size="12" text-anchor="middle">
+    <rect x="20" y="48" width="52" height="36" rx="8" fill="#24283b" stroke="#414868"/><text x="46" y="71" fill="#c0caf5">F</text>
+    <rect x="78" y="48" width="52" height="36" rx="8" fill="#24283b" stroke="#414868"/><text x="104" y="71" fill="#c0caf5">F</text>
+    <rect x="136" y="48" width="52" height="36" rx="8" fill="#24283b" stroke="#414868"/><text x="162" y="71" fill="#c0caf5">F</text>
+    <text x="216" y="71" fill="#565f89">…</text>
+  </g>
+  <text x="300" y="71" fill="#89ddff" font-size="13" font-family="monospace">|&gt; Array.set 1 True</text>
+  <line x1="300" y1="86" x2="300" y2="130" stroke="#565f89" stroke-width="1.5" marker-end="url(#a6)"/>
+
+  <text x="20" y="150" fill="#9ece6a" font-size="13" font-family="monospace">新しい punched(別の値)</text>
+  <g font-family="monospace" font-size="12" text-anchor="middle">
+    <rect x="20" y="162" width="52" height="36" rx="8" fill="#24283b" stroke="#414868"/><text x="46" y="185" fill="#c0caf5">F</text>
+    <rect x="78" y="162" width="52" height="36" rx="8" fill="#24283b" stroke="#9ece6a" stroke-width="2"/><text x="104" y="185" fill="#9ece6a">T</text>
+    <rect x="136" y="162" width="52" height="36" rx="8" fill="#24283b" stroke="#414868"/><text x="162" y="185" fill="#c0caf5">F</text>
+    <text x="216" y="185" fill="#565f89">…</text>
+  </g>
+  <g fill="#565f89" font-size="12">
+    <text x="420" y="130">・元の punched は無傷(誰かが参照していても安全)</text>
+    <text x="420" y="156">・「変更の履歴」が値として残るのでUndoも作りやすい</text>
+    <text x="420" y="182">・変わったこと自体が update の戻り値で明示される</text>
+  </g>
+</svg>
+<figcaption>図4-3: 更新=新しい値を作ること。Model の更新(レコード更新構文)もまったく同じ思想</figcaption>
+</figure>
+
+<p>
+  タップで穴をあける処理は、この考え方の積み重ねです。「punchedを差し替えた新しいModel」を作って返す —
+  それだけで画面が変わる理由は、次章のThe Elm Architectureで種明かしされます。
+</p>
+
+<span class="file-label">src/Main.elm より(再掲)</span>
+<pre><code class="language-elm">toggle : Int -> Array Bool -> Array Bool
+toggle index punched =
+    case Array.get index punched of
+        Just isPunched ->
+            Array.set index (not isPunched) punched
+
+        Nothing ->
+            punched</code></pre>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 4</span>
+  <ol>
+    <li>replで <code>List.range 0 24 |&gt; List.map (\i -&gt; (i // 5, modBy 5 i))</code> を評価し、25マスが(row, col)にどう対応するか眺める。</li>
+    <li><code>List.foldl (+) 0 (List.range 1 10)</code> と <code>List.foldr (+) 0 (List.range 1 10)</code> を比べる(結果が同じなのは + が結合的だから。<code>(::)</code> で畳むとどうなる?)。</li>
+    <li><code>Array.fromList [10,20,30] |&gt; Array.set 1 99 |&gt; Array.toList</code> を評価して更新の挙動を確認する。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="03-types.html"><span class="dir">← 前へ</span>03 型システム</a>
+  <a href="05-tea.html" class="pager__next"><span class="dir">次へ →</span>05 The Elm Architecture</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

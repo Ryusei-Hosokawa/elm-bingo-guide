@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 Main.elm — 全体の配線 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 11</span>
+<h1>Main.elm — すべてを配線する</h1>
+<p class="lead">
+  ロジック3兄弟(Card / Judge / Storage)とports、そして画面。全部品をTEAの枠に配線するのがMain.elmです。
+  約330行を、init → update → view の順に全て読みます。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#role">Mainの役割と main関数</a></li>
+    <li><a href="#model">Model定義</a></li>
+    <li><a href="#init">init — 復元か、新規発行か</a></li>
+    <li><a href="#newcard">newCardCmds — Cmd.batchと競合の話</a></li>
+    <li><a href="#update">update — 7つの出来事への応答</a></li>
+    <li><a href="#toggle-save">toggle と save — 脇役の実装</a></li>
+    <li><a href="#toiso">toIso — 時刻の整形</a></li>
+    <li><a href="#view-structure">view — 画面の宣言</a></li>
+    <li><a href="#dialogs">ダイアログと演出 — UI状態の描画</a></li>
+    <li><a href="#lifecycle">総集編: タップ1回の一生</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="role"><span class="h-no">11.1</span>Mainの役割と main関数</h2>
+
+<p>
+  Mainには判定式も生成アルゴリズムもJSONの知識もありません。あるのは
+  「<strong>どの出来事のときに、どの部品を、どうつなぐか</strong>」だけ。エントリポイントは<a href="05-tea.html#browser-programs">第5章</a>で見たとおりです。
+</p>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">main : Program Decode.Value Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = \_ -> Sub.none
+        }</code></pre>
+
+<h2 id="model"><span class="h-no">11.2</span>Model定義</h2>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">type alias Model =
+    { grid : Card
+    , punched : Array Bool
+    , createdAt : String
+    , confirmingReset : Bool
+    , celebrating : Bool
+    }
+
+
+emptyPunched : Array Bool
+emptyPunched =
+    Array.repeat 25 False</code></pre>
+
+<p>
+  設計意図は<a href="07-overview.html#model-design">第7章</a>のとおり(ステータスは持たない・UI一時状態は保存しない)。
+  <code>emptyPunched</code> は「全マス閉じ」の初期値で、新規カードのたびに使うので名前を付けています。
+</p>
+
+<h2 id="init"><span class="h-no">11.3</span>init — 復元か、新規発行か</h2>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">init : Decode.Value -> ( Model, Cmd Msg )
+init flags =
+    case Decode.decodeValue Storage.decoder flags of
+        Ok saved ->
+            ( { grid = saved.grid
+              , punched = saved.punched
+              , createdAt = saved.createdAt
+              , confirmingReset = False
+              , celebrating = False
+              }
+            , Cmd.none
+            )
+
+        Err _ ->
+            ( { grid = Array.empty
+              , punched = emptyPunched
+              , createdAt = ""
+              , confirmingReset = False
+              , celebrating = False
+              }
+            , newCardCmds
+            )</code></pre>
+
+<ul>
+  <li><strong>Okの道</strong> — 検証済みデータから3フィールドを復元し、UI一時状態は初期値で埋める。Cmdは不要(<code>Cmd.none</code>)。リロードしても「同じカード・同じ穴あけ」が成立する瞬間です(FR-03)。</li>
+  <li><strong>Errの道</strong> — 初回アクセス・破損・旧バージョンの全部がここ。盤面は一旦 <code>Array.empty</code> の仮Modelにして、すぐ <code>newCardCmds</code> を発注します。</li>
+</ul>
+
+<div class="callout callout--note">
+  <span class="callout__label">仮Modelという考え方</span>
+  <p>
+    乱数はCmd経由でしか引けないので、「initの時点で完成した盤面」は作れません。
+    そこで空盤面のModelで一瞬だけ起動し、直後に届く <code>GotCard</code> で完成させます。
+    この「空白の一瞬」はミリ秒単位なので、ローディング表示は省略しています(viewは空gridなら単に何も描かない)。
+  </p>
+</div>
+
+<h2 id="newcard"><span class="h-no">11.4</span>newCardCmds — Cmd.batchと競合の話</h2>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">newCardCmds : Cmd Msg
+newCardCmds =
+    Cmd.batch
+        [ Random.generate GotCard Card.generator
+        , Task.perform GotTime Time.now
+        ]</code></pre>
+
+<p>
+  「カードを作って」(結果は <code>GotCard</code>)と「今何時?」(結果は <code>GotTime</code>)を<strong>1つのCmdに束ねて</strong>発注します。
+  initとリセット確定の両方から使うため関数に切り出してあります。
+</p>
+
+<p>
+  ここに実践的な論点が1つ。2つの結果は<strong>別々のMsgとして、順不同で</strong>届きます。
+  もし <code>GotTime</code> が先に処理されると、その時点のModelは盤面がまだ空。
+  そのまま保存すると「長さ0のgrid」がlocalStorageに書かれてしまいます
+  (次回起動時にdecoderが弾くので事故にはなりませんが、無駄な保存です)。
+  対策は<a href="#toggle-save">saveのガード</a>で行っています — 盤面が完成するまで保存しない、という一点防御です。
+</p>
+
+<h2 id="update"><span class="h-no">11.5</span>update — 7つの出来事への応答</h2>
+
+<span class="file-label">src/Main.elm(update全文)</span>
+<pre><code class="language-elm">update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        CellTapped index ->
+            let
+                statusBefore =
+                    Judge.status model.punched
+
+                punched =
+                    toggle index model.punched
+
+                statusAfter =
+                    Judge.status punched
+
+                becameBingo =
+                    case ( statusBefore, statusAfter ) of
+                        ( Bingo _, _ ) ->
+                            False
+
+                        ( _, Bingo _ ) ->
+                            True
+
+                        _ ->
+                            False
+
+                newModel =
+                    { model | punched = punched, celebrating = becameBingo }
+            in
+            ( newModel, save newModel )
+
+        GotCard grid ->
+            let
+                newModel =
+                    { model
+                        | grid = grid
+                        , punched = emptyPunched
+                        , celebrating = False
+                    }
+            in
+            ( newModel, save newModel )
+
+        GotTime posix ->
+            let
+                newModel =
+                    { model | createdAt = toIso posix }
+            in
+            ( newModel, save newModel )
+
+        ResetRequested ->
+            ( { model | confirmingReset = True }, Cmd.none )
+
+        ResetCancelled ->
+            ( { model | confirmingReset = False }, Cmd.none )
+
+        ResetConfirmed ->
+            ( { model | confirmingReset = False }, newCardCmds )
+
+        CelebrationDismissed ->
+            ( { model | celebrating = False }, Cmd.none )</code></pre>
+
+<p>枝ごとの要点です。</p>
+
+<ul>
+  <li>
+    <strong>CellTapped(このアプリの心臓)</strong> — 手順は「①タップ前の判定を撮る → ②開閉トグル → ③タップ後の判定を撮る → ④<em>非ビンゴ→ビンゴ</em>の遷移なら演出ON → ⑤保存」。
+    <a href="09-judge.html#transition">第9章の遷移図</a>の★の矢印をタプルのパターンマッチで検出しています。
+    「もともとビンゴ(<code>Bingo _</code>)だった場合は演出を出さない」が最初の枝にある理由も、遷移=<strong>エッジ検出</strong>だからです(FR-05の「初回」の実装)。
+  </li>
+  <li><strong>GotCard</strong> — 新盤面が届いたら、穴あけを全消しして演出も閉じ、即保存。「新しいカードでゲーム開始」の状態を1箇所で完成させます。</li>
+  <li><strong>GotTime</strong> — 発行時刻を記録して保存。届く順序が前後しても壊れないのは前節のとおり。</li>
+  <li><strong>Reset三部作</strong> — ボタン押下で確認ダイアログを開き(<code>ResetRequested</code>)、「やめる」で閉じるだけ(<code>ResetCancelled</code>)、「リセットする」で閉じてから新カード発注(<code>ResetConfirmed</code>)。誤操作防止(FR-06)が、Msgを3つに分けるだけで素直に表現できています。</li>
+  <li><strong>CelebrationDismissed</strong> — 演出を閉じる。それだけの枝も省略せず書くことで、Msgカタログと1対1が保たれます。</li>
+</ul>
+
+<div class="callout callout--tip">
+  <span class="callout__label">読みどころ</span>
+  <p>
+    どの枝も「<strong>新Modelを作る → 必要ならCmdを添えて返す</strong>」以上のことをしていません。
+    判定はJudgeに、JSON化はStorageに任せているので、updateは業務フローの記述に専念できています。
+    「updateが太り始めたらロジックをモジュールに逃がす」はElmのスケール戦略の基本です。
+  </p>
+</div>
+
+<h2 id="toggle-save"><span class="h-no">11.6</span>toggle と save — 脇役の実装</h2>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">toggle : Int -> Array Bool -> Array Bool
+toggle index punched =
+    case Array.get index punched of
+        Just isPunched ->
+            Array.set index (not isPunched) punched
+
+        Nothing ->
+            punched
+
+
+save : Model -> Cmd msg
+save model =
+    if Array.length model.grid == 25 then
+        Ports.saveState
+            (Storage.encode
+                { createdAt = model.createdAt
+                , grid = model.grid
+                , punched = model.punched
+                }
+            )
+
+    else
+        Cmd.none</code></pre>
+
+<ul>
+  <li><strong>toggle</strong> — <a href="03-types.html#maybe">Maybe処理の教科書例</a>。範囲外なら「何もしない」に倒します。</li>
+  <li><strong>save</strong> — ModelからSavedレコード(保存する3フィールド)を組んでencodeし、portへ。
+  <code>Array.length == 25</code> のガードが<a href="#newcard">起動時競合</a>への一点防御です。
+  「状態を変えた枝は必ず <code>save newModel</code> を添える」という規約により、<strong>保存忘れ</strong>はコードレビューで一目で見つかります。</li>
+</ul>
+
+<h2 id="toiso"><span class="h-no">11.7</span>toIso — 時刻の整形</h2>
+
+<span class="file-label">src/Main.elm(抜粋)</span>
+<pre><code class="language-elm">toIso : Time.Posix -> String
+toIso posix =
+    let
+        pad =
+            String.fromInt >> String.padLeft 2 '0'
+    in
+    String.fromInt (Time.toYear Time.utc posix)
+        ++ "-"
+        ++ pad (monthToInt (Time.toMonth Time.utc posix))
+        ++ "-"
+        ++ pad (Time.toDay Time.utc posix)
+        ++ "T"
+        ++ pad (Time.toHour Time.utc posix)
+        ++ ":"
+        ++ pad (Time.toMinute Time.utc posix)
+        ++ ":"
+        ++ pad (Time.toSecond Time.utc posix)
+        ++ "Z"</code></pre>
+
+<p>
+  <code>Time.Posix</code>(絶対時刻)から年月日を取り出すには<strong>タイムゾーンの指定が必須</strong>というのがelm/timeの設計です
+  (「どこの7月6日?」を曖昧にしない)。保存メタデータなのでUTC固定にしています。
+  <code>monthToInt</code> の12分岐caseは<a href="03-types.html#pattern-match">第3章</a>で見たとおり、網羅性チェックの生きた実例です。
+</p>
+
+<h2 id="view-structure"><span class="h-no">11.8</span>view — 画面の宣言</h2>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">view : Model -> Html Msg
+view model =
+    div [ class "app" ]
+        [ viewHeader (Judge.status model.punched)
+        , viewBoard model
+        , viewFooter
+        , viewIf model.confirmingReset viewResetDialog
+        , viewIf model.celebrating viewCelebration
+        ]</code></pre>
+
+<p>
+  最上位は5行の目次です。<code>Judge.status</code> がviewから直接呼ばれている点に注目 —
+  ステータスは<a href="05-tea.html#derived-state">導出状態</a>なので、<strong>描画のたびに計算</strong>しています(25マス×12ラインなら計算コストはゼロ同然)。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="viewの構成ツリー。appの下にヘッダー、盤面、フッター、条件付きでダイアログと演出が並ぶ">
+  <defs>
+    <marker id="aj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <rect x="280" y="20" width="160" height="44" rx="10" fill="#24283b" stroke="#e0af68" stroke-width="1.5"/>
+  <text x="360" y="47" text-anchor="middle" fill="#e0af68" font-size="13" font-family="monospace" font-weight="bold">div.app</text>
+
+  <g stroke="#565f89" stroke-width="1.5" fill="none">
+    <path d="M 320 64 Q 120 90 80 116" marker-end="url(#aj)"/>
+    <path d="M 340 64 Q 240 96 230 116" marker-end="url(#aj)"/>
+    <path d="M 372 64 L 380 116" marker-end="url(#aj)"/>
+    <path d="M 400 64 Q 500 96 528 116" marker-end="url(#aj)"/>
+    <path d="M 420 64 Q 620 92 656 116" marker-end="url(#aj)"/>
+  </g>
+
+  <g font-family="monospace" font-size="11.5" text-anchor="middle">
+    <rect x="20" y="120" width="128" height="70" rx="10" fill="#24283b" stroke="#7aa2f7"/>
+    <text x="84" y="146" fill="#7aa2f7" font-weight="bold">viewHeader</text>
+    <text x="84" y="166" fill="#565f89" font-size="10.5">タイトル+ステータス</text>
+
+    <rect x="166" y="120" width="128" height="70" rx="10" fill="#24283b" stroke="#9ece6a"/>
+    <text x="230" y="146" fill="#9ece6a" font-weight="bold">viewBoard</text>
+    <text x="230" y="166" fill="#565f89" font-size="10.5">ラベル行+25ボタン</text>
+
+    <rect x="316" y="120" width="128" height="70" rx="10" fill="#24283b" stroke="#f7768e"/>
+    <text x="380" y="146" fill="#f7768e" font-weight="bold">viewFooter</text>
+    <text x="380" y="166" fill="#565f89" font-size="10.5">リセットボタン</text>
+
+    <rect x="464" y="120" width="128" height="70" rx="10" fill="#24283b" stroke="#bb9af7" stroke-dasharray="5 4"/>
+    <text x="528" y="141" fill="#bb9af7" font-weight="bold">ResetDialog</text>
+    <text x="528" y="160" fill="#565f89" font-size="10.5">confirmingReset時</text>
+    <text x="528" y="176" fill="#565f89" font-size="10.5">のみ存在</text>
+
+    <rect x="612" y="120" width="92" height="70" rx="10" fill="#24283b" stroke="#e0af68" stroke-dasharray="5 4"/>
+    <text x="658" y="141" fill="#e0af68" font-weight="bold">Celebration</text>
+    <text x="658" y="160" fill="#565f89" font-size="10.5">celebrating時</text>
+    <text x="658" y="176" fill="#565f89" font-size="10.5">のみ存在</text>
+  </g>
+
+  <path d="M 230 190 L 230 232" stroke="#565f89" stroke-width="1.5" fill="none" marker-end="url(#aj)"/>
+  <rect x="120" y="236" width="220" height="56" rx="10" fill="#1f2335" stroke="#414868"/>
+  <text x="230" y="259" text-anchor="middle" fill="#c0caf5" font-size="11.5" font-family="monospace">viewCell × 25(indexedMap)</text>
+  <text x="230" y="279" text-anchor="middle" fill="#565f89" font-size="10.5">onClick (CellTapped index)</text>
+
+  <text x="360" y="330" text-anchor="middle" fill="#565f89" font-size="12">点線 = 条件付き(viewIf)。「表示中かどうか」はDOM操作ではなくModelの値で決まる</text>
+</svg>
+<figcaption>図11-1: viewツリー。関数分割がそのまま画面の構造になっている</figcaption>
+</figure>
+
+<p>盤面の本体は、<code>Array</code> をListに変換して <code>indexedMap</code> で25個のボタンにするだけです。</p>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">viewBoard : Model -> Html Msg
+viewBoard model =
+    main_ [ class "board" ]
+        [ div [ class "board__labels" ]
+            (List.map viewColumnLabel Card.columnLabels)
+        , div [ class "board__grid" ]
+            (model.grid
+                |> Array.toList
+                |> List.indexedMap (viewCell model.punched)
+            )
+        ]
+
+
+viewCell : Array Bool -> Int -> Int -> Html Msg
+viewCell punched index number =
+    let
+        isPunched =
+            Array.get index punched == Just True
+    in
+    button
+        [ type_ "button"
+        , class "cell"
+        , classList [ ( "cell--punched", isPunched ) ]
+        , onClick (CellTapped index)
+        ]
+        [ span [ class "cell__number" ] [ text (String.fromInt number) ] ]</code></pre>
+
+<p>
+  <code>viewCell model.punched</code> は<a href="02-syntax.html#functions">部分適用</a>です。
+  <code>indexedMap</code> が要求する「Int→Int→Html」の形に、punchedを先に固定して合わせています。
+  <code>classList</code> は「条件付きクラス」の標準手段で、開いたマスの見た目はCSSに委ねます(<a href="12-ui-css.html">第12章</a>)。
+</p>
+
+<h2 id="dialogs"><span class="h-no">11.9</span>ダイアログと演出 — UI状態の描画</h2>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">viewIf : Bool -> Html msg -> Html msg
+viewIf visible content =
+    if visible then
+        content
+
+    else
+        text ""</code></pre>
+
+<p>
+  条件付き描画のヘルパー。「falseなら空テキスト」= DOMに存在しない、です。
+  <code>window.confirm</code> ではなく自前ダイアログにしたのは、<strong>「確認中」もModelの状態にしたい</strong>から
+  (見た目の統一というおまけ付き)。演出も同じ仕組みで、<code>overlay</code> のタップで <code>CelebrationDismissed</code> が飛びます。
+  紙吹雪はElm側では <code>span.confetti</code> を12個並べるだけで、動きはCSSアニメーションの担当です。
+</p>
+
+<span class="file-label">src/Main.elm</span>
+<pre><code class="language-elm">viewCelebration : Html Msg
+viewCelebration =
+    div
+        [ class "overlay overlay--celebration"
+        , onClick CelebrationDismissed
+        ]
+        (div [ class "celebration" ]
+            [ div [ class "celebration__text" ] [ text "BINGO!" ]
+            , p [ class "celebration__hint" ] [ text "タップして閉じる" ]
+            ]
+            :: List.repeat 12 viewConfettiPiece
+        )</code></pre>
+
+<h2 id="lifecycle"><span class="h-no">11.10</span>総集編: タップ1回の一生</h2>
+
+<p>リーチ状態で当たり番号をタップした場合を、関数名レベルで追跡します(<a href="07-overview.html#data-flow">図7-2</a>の詳細版)。</p>
+
+<ol>
+  <li><strong>指がマスに触れる</strong> — DOMのclickイベント発生。ランタイムが <code>onClick</code> の宣言を見て <code>CellTapped 18</code> を作る</li>
+  <li><strong><code>update (CellTapped 18) model</code></strong> — ①<code>Judge.status</code>(タップ前)= <code>Reach 1</code> ②<code>toggle 18</code> で新punched ③<code>Judge.status</code>(タップ後)= <code>Bingo 1</code> ④遷移検出 → <code>celebrating = True</code> ⑤新Modelと <code>save newModel</code> を返す</li>
+  <li><strong>ランタイムが再描画</strong> — <code>view</code> 再実行。マス18が <code>cell--punched</code> に、ステータスが「BINGO!」に、<code>viewIf True viewCelebration</code> で演出オーバーレイが出現</li>
+  <li><strong>ランタイムがCmd実行</strong> — <code>Ports.saveState</code> の値がグルーJSの <code>subscribe</code> に届き、<code>localStorage.setItem</code> 完了</li>
+  <li><strong>ユーザーが演出をタップ</strong> — <code>CelebrationDismissed</code> → <code>celebrating = False</code> → 演出が消える(保存不要なので <code>Cmd.none</code>)</li>
+</ol>
+
+<p>
+  この間、あなたが書いたコードは<strong>一度もDOMを触らず、一度も例外の可能性を持ち込んでいません</strong>。
+  「値を作って返す」だけの関数たちが、ランタイムを介して1つのアプリとして動く — TEAの完成形です。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 11</span>
+  <ol>
+    <li>「開けたマスの数 (n/25)」をヘッダーに表示する機能を足す。Modelには何も足さず、viewでの導出だけで済むことを確認する。</li>
+    <li>ビンゴ後もタップで戻せてしまうのを防ぐ「盤面ロック」を設計する: <code>Bingo _</code> のとき <code>CellTapped</code> を無視する1行をupdateのどこに入れるか。</li>
+    <li>リセット確認をやめて即リセットにした場合、Msgはいくつ消せるか。消したときコンパイラがどこを指摘してくれるか実際に試す。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="10-storage.html"><span class="dir">← 前へ</span>10 Storage.elm — 保存と復元</a>
+  <a href="12-ui-css.html" class="pager__next"><span class="dir">次へ →</span>12 UIとモバイルCSS</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

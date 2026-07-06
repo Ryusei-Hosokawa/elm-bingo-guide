@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 JSON・Flags・Ports | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 基礎編</p>
+<span class="chapter-tag">CHAPTER 06</span>
+<h1>JSON・Flags・Ports — 外の世界とつなぐ</h1>
+<p class="lead">
+  Elmの型保証はElmの城壁の内側だけの話です。localStorage・JSライブラリ・サーバー…
+  外の世界と付き合うための門が「Flags」と「Ports」、門番が「JSONデコーダ」。
+  ビンゴアプリの保存・復元(FR-03)は、この章の道具立てそのものです。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#boundary">境界の思想 — 城と門のモデル</a></li>
+    <li><a href="#decoder">Json.Decode — 門番としてのデコーダ</a></li>
+    <li><a href="#encoder">Json.Encode — 外に出すJSONを作る</a></li>
+    <li><a href="#flags">Flags — 起動時にJSから受け取る</a></li>
+    <li><a href="#ports">Ports — 実行中にJSとやり取りする</a></li>
+    <li><a href="#glue-js">グルーコード全解説(index.htmlのJS)</a></li>
+    <li><a href="#why-no-localstorage">なぜElmはlocalStorageを直接触れないのか</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="boundary"><span class="h-no">6.1</span>境界の思想 — 城と門のモデル</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Elmの城のモデル図。城内は型保証された純粋な世界。flagsの門から起動時データが入り、portsの門からJSと通信し、どちらの門にもJSONデコーダという門番がいる">
+  <defs>
+    <marker id="a9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7dcfff"/>
+    </marker>
+    <marker id="a9o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff9e64"/>
+    </marker>
+  </defs>
+
+  <!-- 外界 -->
+  <rect x="16" y="20" width="200" height="360" rx="14" fill="#16161e" stroke="#414868"/>
+  <text x="116" y="52" text-anchor="middle" fill="#f7768e" font-size="14" font-weight="bold">外の世界(JS)</text>
+  <text x="116" y="76" text-anchor="middle" fill="#565f89" font-size="11.5">何でも起こりうる</text>
+
+  <rect x="36" y="96" width="160" height="56" rx="10" fill="#24283b" stroke="#414868"/>
+  <text x="116" y="120" text-anchor="middle" fill="#c0caf5" font-size="12">localStorage</text>
+  <text x="116" y="140" text-anchor="middle" fill="#565f89" font-size="10.5">壊れたJSONかも</text>
+
+  <rect x="36" y="170" width="160" height="56" rx="10" fill="#24283b" stroke="#414868"/>
+  <text x="116" y="194" text-anchor="middle" fill="#c0caf5" font-size="12">グルーJS</text>
+  <text x="116" y="214" text-anchor="middle" fill="#565f89" font-size="10.5">index.html 内 約20行</text>
+
+  <!-- 城 -->
+  <rect x="300" y="20" width="404" height="360" rx="14" fill="#1f2335" stroke="#9ece6a" stroke-width="2"/>
+  <text x="502" y="52" text-anchor="middle" fill="#9ece6a" font-size="14" font-weight="bold">Elmの城(型保証の内側)</text>
+  <text x="502" y="76" text-anchor="middle" fill="#565f89" font-size="11.5">null なし・例外なし・全部イミュータブル</text>
+
+  <rect x="330" y="100" width="150" height="52" rx="10" fill="#24283b" stroke="#e0af68"/>
+  <text x="405" y="124" text-anchor="middle" fill="#e0af68" font-size="12.5" font-family="monospace">Model</text>
+  <text x="405" y="142" text-anchor="middle" fill="#565f89" font-size="10.5">検証済みデータだけ</text>
+
+  <rect x="520" y="100" width="150" height="52" rx="10" fill="#24283b" stroke="#bb9af7"/>
+  <text x="595" y="124" text-anchor="middle" fill="#bb9af7" font-size="12.5" font-family="monospace">update / view</text>
+  <text x="595" y="142" text-anchor="middle" fill="#565f89" font-size="10.5">純粋関数</text>
+
+  <!-- 門1 flags -->
+  <rect x="238" y="180" width="40" height="70" rx="8" fill="#24283b" stroke="#7dcfff" stroke-width="2"/>
+  <text x="258" y="222" text-anchor="middle" fill="#7dcfff" font-size="11" font-weight="bold" transform="rotate(-90 258 216)">flags門</text>
+
+  <path d="M 196 200 L 234 200" stroke="#7dcfff" stroke-width="2" marker-end="url(#a9)"/>
+  <text x="215" y="188" text-anchor="middle" fill="#7dcfff" font-size="10.5">起動時1回</text>
+
+  <!-- 門2 ports -->
+  <rect x="238" y="280" width="40" height="70" rx="8" fill="#24283b" stroke="#ff9e64" stroke-width="2"/>
+  <text x="258" y="322" text-anchor="middle" fill="#ff9e64" font-size="11" font-weight="bold" transform="rotate(-90 258 316)">ports門</text>
+
+  <path d="M 234 316 L 196 316" stroke="#ff9e64" stroke-width="2" marker-end="url(#a9o)"/>
+  <text x="215" y="304" text-anchor="middle" fill="#ff9e64" font-size="10.5">実行中随時</text>
+
+  <!-- 門番 -->
+  <rect x="300" y="186" width="180" height="58" rx="10" fill="#24283b" stroke="#7dcfff"/>
+  <text x="390" y="210" text-anchor="middle" fill="#7dcfff" font-size="12" font-weight="bold">門番: Decoder</text>
+  <text x="390" y="230" text-anchor="middle" fill="#565f89" font-size="10.5">検証OKのみ入城(Result)</text>
+
+  <rect x="300" y="286" width="180" height="58" rx="10" fill="#24283b" stroke="#ff9e64"/>
+  <text x="390" y="310" text-anchor="middle" fill="#ff9e64" font-size="12" font-weight="bold">出口: Encode</text>
+  <text x="390" y="330" text-anchor="middle" fill="#565f89" font-size="10.5">型付き値 → JSON値にして送出</text>
+
+  <path d="M 278 214 L 296 214" stroke="#7dcfff" stroke-width="2" marker-end="url(#a9)"/>
+  <path d="M 296 316 L 282 316" stroke="#ff9e64" stroke-width="2" marker-end="url(#a9o)"/>
+  <path d="M 405 186 Q 405 170 405 156" stroke="#7dcfff" stroke-width="1.5" fill="none" marker-end="url(#a9)"/>
+</svg>
+<figcaption>図6-1: 型保証は城内のみ。だから門(境界)を狭く・門番(検証)を固くする</figcaption>
+</figure>
+
+<p>このアプリの境界は意図的に2箇所だけに絞ってあります。</p>
+
+<ul>
+  <li><strong>入口</strong>: 起動時にlocalStorageの中身をflagsで受け取る(1回だけ)</li>
+  <li><strong>出口</strong>: 状態が変わるたびにportsで保存を依頼する(片道)</li>
+</ul>
+
+<h2 id="decoder"><span class="h-no">6.2</span>Json.Decode — 門番としてのデコーダ</h2>
+
+<p>
+  <code>Decoder a</code> は「JSONから <code>a</code> 型の値を読み取る<strong>仕様書</strong>」です。
+  仕様書を <code>decodeValue</code> に渡して初めて実行され、結果は必ず <code>Result</code> で返ります。
+  <strong>JSONの形が想定と違っても、例外ではなく <code>Err</code></strong> — ここがJSの <code>JSON.parse</code> との決定的な違いです。
+</p>
+
+<pre><code class="language-elm">-- 部品(プリミティブ)
+Decode.int    : Decoder Int
+Decode.string : Decoder String
+Decode.bool   : Decoder Bool
+
+-- 組み立て
+Decode.field "version" Decode.int          -- {"version": 1} から 1 を読む
+Decode.array Decode.int                    -- [1,2,3] から Array Int を読む
+Decode.map3 Saved dA dB dC                 -- 3つの読み取りを1つのレコードに
+
+-- 実行
+Decode.decodeValue : Decoder a -> Decode.Value -> Result Decode.Error a</code></pre>
+
+<p>小さな例で流れをつかみます。</p>
+
+<pre><code class="language-elm">type alias User =
+    { name : String
+    , age : Int
+    }
+
+userDecoder : Decode.Decoder User
+userDecoder =
+    Decode.map2 User
+        (Decode.field "name" Decode.string)
+        (Decode.field "age" Decode.int)
+
+-- {"name":"りゅうせい","age":28}      → Ok { name = "りゅうせい", age = 28 }
+-- {"name":"りゅうせい"}               → Err (ageフィールドがない)
+-- {"name":"りゅうせい","age":"28"}    → Err (ageが数値でない)</code></pre>
+
+<div class="callout callout--term">
+  <span class="callout__label">用語 — map2のカラクリ</span>
+  <p>
+    <code>User</code> は型であると同時に「2引数を取ってレコードを作る関数」でもあります(<a href="03-types.html#custom-types">コンストラクタ</a>)。
+    <code>Decode.map2 User d1 d2</code> は「d1とd2の両方が成功したら、結果をUserに渡す」という合成です。
+  </p>
+</div>
+
+<h3 id="andthen">検証つきデコード — andThen / succeed / fail</h3>
+
+<p>
+  「読めた上で、値が条件を満たすか」まで門番に仕込めます。ビンゴアプリの
+  <strong>バージョン確認</strong>と<strong>長さ25チェック</strong>がまさにこれです(全文は<a href="10-storage.html#decoder">第10章</a>)。
+</p>
+
+<span class="file-label">src/Storage.elm より(骨格)</span>
+<pre><code class="language-elm">decoder =
+    Decode.field "version" Decode.int
+        |> Decode.andThen
+            (\version ->
+                if version == currentVersion then
+                    ...            -- 本体の読み取りへ進む
+
+                else
+                    Decode.fail "未対応の保存バージョンです"
+            )</code></pre>
+
+<h2 id="encoder"><span class="h-no">6.3</span>Json.Encode — 外に出すJSONを作る</h2>
+
+<p>
+  逆方向は簡単です。<code>Encode.Value</code>(JSON値)を関数で組み立てるだけ。失敗の余地がないので Result も不要です。
+</p>
+
+<span class="file-label">src/Storage.elm より</span>
+<pre><code class="language-elm">encode : Saved -> Encode.Value
+encode saved =
+    Encode.object
+        [ ( "version", Encode.int currentVersion )
+        , ( "createdAt", Encode.string saved.createdAt )
+        , ( "grid", Encode.array Encode.int saved.grid )
+        , ( "punched", Encode.array Encode.bool saved.punched )
+        ]</code></pre>
+
+<h2 id="flags"><span class="h-no">6.4</span>Flags — 起動時にJSから受け取る</h2>
+
+<p>
+  flags は「アプリ起動時にJSから渡す初期データ」です。JS側は <code>Elm.Main.init</code> の引数で渡し、
+  Elm側は <code>init</code> 関数の第1引数で受け取ります。
+</p>
+
+<div class="compare">
+  <div>
+    <h4>JS側(渡す)</h4>
+    <pre><code class="language-js">var app = Elm.Main.init({
+  node: document.getElementById("app"),
+  flags: loadSavedState()  // JSONオブジェクト or null
+});</code></pre>
+  </div>
+  <div>
+    <h4>Elm側(受け取る)</h4>
+    <pre><code class="language-elm">init : Decode.Value -> ( Model, Cmd Msg )
+init flags =
+    case Decode.decodeValue Storage.decoder flags of
+        Ok saved -> ...   -- 復元
+        Err _    -> ...   -- 新規発行</code></pre>
+  </div>
+</div>
+
+<div class="callout callout--warn">
+  <span class="callout__label">重要な設計判断</span>
+  <p>
+    flagsの型を <code>{ saved : String }</code> のような具体型にもできますが、
+    その場合<strong>形が合わないとElmアプリ自体が起動時に例外で死にます</strong>。
+    <code>Decode.Value</code>(生のJSON値)で受けて自分でデコードすれば、壊れたデータは <code>Err</code> に落ちるだけで、
+    「新規カード発行」へ安全にフォールバックできます。localStorageのように<strong>信用できないデータ源では必ずValue受け</strong>にします。
+  </p>
+</div>
+
+<h2 id="ports"><span class="h-no">6.5</span>Ports — 実行中にJSとやり取りする</h2>
+
+<p>
+  ports は実行中のJS連携です。関数の<strong>宣言だけ</strong>書くと(本体なし)、実装をランタイムが用意します。
+  ファイル先頭を <code>port module</code> にする必要があります。
+</p>
+
+<span class="file-label">src/Ports.elm(全文)</span>
+<pre><code class="language-elm">port module Ports exposing (saveState)
+
+import Json.Encode as Encode
+
+
+port saveState : Encode.Value -> Cmd msg</code></pre>
+
+<ul>
+  <li><strong>Elm→JS(出ていく)</strong>: <code>データ -&gt; Cmd msg</code> 型。このアプリの <code>saveState</code> がこれ。<a href="05-tea.html#cmd">Cmd</a>の一種、つまり「JSへ送っておいて」という依頼書です。</li>
+  <li><strong>JS→Elm(入ってくる)</strong>: <code>(データ -&gt; msg) -&gt; Sub msg</code> 型。今回は未使用ですが、例えば「抽選機から番号がプッシュされる」拡張をするならこちらを使います。</li>
+</ul>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="起動と保存のシーケンス図。起動時はlocalStorageから読んだJSONをflagsで渡しデコードして復元。保存時はupdateがportsのCmdを返し、JSがsubscribeでlocalStorageに書き込む">
+  <defs>
+    <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <!-- lanes -->
+  <g font-size="13" font-weight="bold" text-anchor="middle">
+    <rect x="30" y="20" width="180" height="40" rx="10" fill="#24283b" stroke="#f7768e"/>
+    <text x="120" y="45" fill="#f7768e">localStorage</text>
+    <rect x="270" y="20" width="180" height="40" rx="10" fill="#24283b" stroke="#e0af68"/>
+    <text x="360" y="45" fill="#e0af68">グルーJS</text>
+    <rect x="510" y="20" width="180" height="40" rx="10" fill="#24283b" stroke="#9ece6a"/>
+    <text x="600" y="45" fill="#9ece6a">Elmアプリ</text>
+  </g>
+  <g stroke="#2f3549" stroke-width="1">
+    <line x1="120" y1="60" x2="120" y2="410"/>
+    <line x1="360" y1="60" x2="360" y2="410"/>
+    <line x1="600" y1="60" x2="600" y2="410"/>
+  </g>
+
+  <!-- startup -->
+  <text x="36" y="92" fill="#7dcfff" font-size="12" font-weight="bold">■ 起動時(flags)</text>
+  <line x1="360" y1="110" x2="126" y2="110" stroke="#565f89" stroke-width="1.5" marker-end="url(#aa)"/>
+  <text x="240" y="100" text-anchor="middle" fill="#a9b1d6" font-size="11.5" font-family="monospace">getItem("bingo-card-v1")</text>
+  <line x1="120" y1="132" x2="354" y2="132" stroke="#565f89" stroke-width="1.5" marker-end="url(#aa)"/>
+  <text x="240" y="124" text-anchor="middle" fill="#a9b1d6" font-size="11.5">JSON文字列 or null</text>
+  <line x1="360" y1="158" x2="594" y2="158" stroke="#7dcfff" stroke-width="2" marker-end="url(#aa)"/>
+  <text x="475" y="149" text-anchor="middle" fill="#7dcfff" font-size="11.5" font-family="monospace">init({ flags: 保存データ })</text>
+  <rect x="530" y="172" width="140" height="40" rx="8" fill="#1f2335" stroke="#7dcfff"/>
+  <text x="600" y="196" text-anchor="middle" fill="#7dcfff" font-size="11">decoderで検証</text>
+  <text x="620" y="232" fill="#565f89" font-size="11.5">Ok → 復元 / Err → 新規発行</text>
+
+  <!-- save -->
+  <text x="36" y="278" fill="#ff9e64" font-size="12" font-weight="bold">■ 保存時(ports)</text>
+  <rect x="530" y="292" width="140" height="40" rx="8" fill="#1f2335" stroke="#ff9e64"/>
+  <text x="600" y="312" text-anchor="middle" fill="#ff9e64" font-size="11" font-family="monospace">update が</text>
+  <text x="600" y="326" text-anchor="middle" fill="#ff9e64" font-size="11" font-family="monospace">saveState(Cmd)を返す</text>
+  <line x1="600" y1="352" x2="366" y2="352" stroke="#ff9e64" stroke-width="2" marker-end="url(#aa)"/>
+  <text x="480" y="344" text-anchor="middle" fill="#ff9e64" font-size="11.5" font-family="monospace">ports.saveState.subscribe(...)</text>
+  <line x1="360" y1="382" x2="126" y2="382" stroke="#565f89" stroke-width="1.5" marker-end="url(#aa)"/>
+  <text x="240" y="373" text-anchor="middle" fill="#a9b1d6" font-size="11.5" font-family="monospace">setItem(key, JSON.stringify(state))</text>
+</svg>
+<figcaption>図6-2: 保存・復元の全シーケンス。Elmは localStorage を「知らない」まま、保存機能が成立している</figcaption>
+</figure>
+
+<h2 id="glue-js"><span class="h-no">6.6</span>グルーコード全解説(index.htmlのJS)</h2>
+
+<p>このアプリでJSに書くコードの<strong>全量</strong>がこれです。約20行。1行ずつ意味を確認してください。</p>
+
+<span class="file-label">app/index.html より(script部)</span>
+<pre><code class="language-js">var STORAGE_KEY = "bingo-card-v1";
+
+// 起動時: 保存データを読む。壊れていたら null(=Elm 側で新規発行)
+function loadSavedState() {
+  try {
+    return JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+  } catch (error) {
+    return null;
+  }
+}
+
+var app = Elm.Main.init({
+  node: document.getElementById("app"),
+  flags: loadSavedState()
+});
+
+// Elm からの「保存して」という依頼を受けて書き込む
+app.ports.saveState.subscribe(function (state) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (error) {
+    // プライベートブラウズ等で保存できない場合は黙って諦める
+  }
+});</code></pre>
+
+<ul>
+  <li><code>JSON.parse</code> は壊れた文字列で<strong>例外を投げる</strong>ので try/catch で null に潰します(nullはElm側デコーダがErrにしてくれる)。<code>getItem</code> が未保存で null を返すケースも <code>JSON.parse(null)</code> → null で同じ道に合流します。</li>
+  <li><code>app.ports.saveState.subscribe(fn)</code> — Elmの <code>saveState</code> portに送られた値が、そのまま <code>fn</code> の引数で届きます。</li>
+  <li><code>setItem</code> も容量超過やプライベートブラウズで例外を投げうるため try/catch。保存に失敗してもアプリはメモリ上の状態で動き続けます(運用リスクとして要件定義書に記載済みの割り切り)。</li>
+</ul>
+
+<div class="callout callout--tip">
+  <span class="callout__label">設計指針 — 境界は薄く</span>
+  <p>
+    グルーJSには<strong>ロジックを書かない</strong>のが鉄則です。読む・渡す・書く、だけ。
+    判定や整形をJS側に書いた瞬間、そこは型検査の外になります。
+    「JSは配達員、判断はすべて城内(Elm)で」と覚えてください。
+  </p>
+</div>
+
+<h2 id="why-no-localstorage"><span class="h-no">6.7</span>なぜElmはlocalStorageを直接触れないのか</h2>
+
+<p>
+  素朴には不便に見えますが、これは設計思想の帰結です。
+  localStorage APIは例外を投げ、他のタブから書き換わり、容量制限があり — つまり<strong>純粋関数の世界に直接入れられない</strong>。
+  Elmは「全WebAPIを型安全にラップし続ける」道ではなく、「境界を明示する汎用の門(ports)を1つ用意する」道を選びました。
+  0.19からはアプリ側でネイティブJSを勝手に混ぜる抜け道も封じられ、この方針が徹底されています。
+</p>
+
+<p>
+  実務的な帰結はシンプルで、<strong>「portsが必要な要件がどれだけあるか」がElm採用判断の材料になる</strong>ということです。
+  このアプリは境界が保存1本だけなので、Elmと相性の良い要件でした。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 6</span>
+  <ol>
+    <li>アプリを開き、開発者ツールで <code>localStorage.getItem("bingo-card-v1")</code> を実行して保存形式を目視する。</li>
+    <li><code>localStorage.setItem("bingo-card-v1", "壊れたデータ")</code> を実行してからリロードし、新規カードにフォールバックすることを確認する(門番の勝利)。</li>
+    <li>保存JSONの <code>version</code> を手で 2 に書き換えてリロードするとどうなるか予想してから試す。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="05-tea.html"><span class="dir">← 前へ</span>05 The Elm Architecture</a>
+  <a href="07-overview.html" class="pager__next"><span class="dir">次へ →</span>07 アプリ全体設計</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

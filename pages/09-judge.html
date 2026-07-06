@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 Judge.elm — ライン判定 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 09</span>
+<h1>Judge.elm — 12ラインの自動判定</h1>
+<p class="lead">
+  FR-04(リーチ/ビンゴの自動判定)の実装です。このモジュールの美点は、
+  <strong>盤面の数字を一切見ない</strong>こと。「どのマスが開いているか」だけで全判定が完結します。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#spec">仕様の確認(FR-04)</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#twelve-lines">12ラインの定義</a></li>
+    <li><a href="#index-math">インデックスの数学</a></li>
+    <li><a href="#status-type">Status型 — 判定結果のドメイン表現</a></li>
+    <li><a href="#status-derivation">status関数 — 判定の本体</a></li>
+    <li><a href="#transition">状態遷移として眺める</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="spec"><span class="h-no">9.1</span>仕様の確認(FR-04)</h2>
+
+<ul>
+  <li>監視対象は12ライン: 横5本・縦5本・対角2本</li>
+  <li>あるラインの5マスが全部開いていれば<strong>ビンゴ</strong>、ちょうど4マスなら<strong>リーチ</strong></li>
+  <li>ビンゴが1本でもあれば表示は「BINGO!」、なければリーチがあれば「リーチ」、どちらもなければ「通常」</li>
+  <li>複数本同時の場合は本数も表示する(リーチ ×2 など)</li>
+</ul>
+
+<h2 id="full-code"><span class="h-no">9.2</span>全コード</h2>
+
+<span class="file-label">src/Judge.elm(全文)</span>
+<pre><code class="language-elm">module Judge exposing (Status(..), lines, status)
+
+import Array exposing (Array)
+
+
+type Status
+    = Playing
+    | Reach Int
+    | Bingo Int
+
+
+lines : List (List Int)
+lines =
+    let
+        rows =
+            List.range 0 4
+                |> List.map (\row -> List.map (\col -> row * 5 + col) (List.range 0 4))
+
+        columns =
+            List.range 0 4
+                |> List.map (\col -> List.map (\row -> row * 5 + col) (List.range 0 4))
+
+        diagonals =
+            [ [ 0, 6, 12, 18, 24 ]
+            , [ 4, 8, 12, 16, 20 ]
+            ]
+    in
+    rows ++ columns ++ diagonals
+
+
+status : Array Bool -> Status
+status punched =
+    let
+        counts =
+            List.map (countPunched punched) lines
+
+        bingoCount =
+            counts |> List.filter (\count -> count == 5) |> List.length
+
+        reachCount =
+            counts |> List.filter (\count -> count == 4) |> List.length
+    in
+    if bingoCount > 0 then
+        Bingo bingoCount
+
+    else if reachCount > 0 then
+        Reach reachCount
+
+    else
+        Playing
+
+
+countPunched : Array Bool -> List Int -> Int
+countPunched punched line =
+    line
+        |> List.filter (\index -> Array.get index punched == Just True)
+        |> List.length</code></pre>
+
+<p>
+  75行。判定ロジックの全てです。<code>import</code> を見てください — <code>Card</code> にも <code>Random</code> にも依存せず、
+  受け取るのは <code>Array Bool</code> だけ。<strong>「判定に必要な最小の情報は開閉パターンだけ」という洞察が、そのまま依存の少なさに現れています</strong>。
+</p>
+
+<h2 id="twelve-lines"><span class="h-no">9.3</span>12ラインの定義</h2>
+
+<p>
+  ラインは「マスのインデックス5つのリスト」として<strong>データで</strong>持ちます。
+  判定処理の中にif文で埋め込まない(ロジックとデータの分離)のがポイントです。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="12ラインの図解。左のグリッドは横5本、中央は縦5本、右は対角2本を色付きで示す">
+  <text x="130" y="34" text-anchor="middle" fill="#7aa2f7" font-size="13" font-weight="bold">横 5本(rows)</text>
+  <text x="360" y="34" text-anchor="middle" fill="#7dcfff" font-size="13" font-weight="bold">縦 5本(columns)</text>
+  <text x="590" y="34" text-anchor="middle" fill="#ff9e64" font-size="13" font-weight="bold">対角 2本(diagonals)</text>
+
+  <!-- rows grid -->
+  <g>
+    <rect x="50" y="50" width="160" height="160" rx="10" fill="#1f2335" stroke="#414868"/>
+    <g stroke="#2f3549" stroke-width="1">
+      <line x1="50" y1="82" x2="210" y2="82"/><line x1="50" y1="114" x2="210" y2="114"/>
+      <line x1="50" y1="146" x2="210" y2="146"/><line x1="50" y1="178" x2="210" y2="178"/>
+      <line x1="82" y1="50" x2="82" y2="210"/><line x1="114" y1="50" x2="114" y2="210"/>
+      <line x1="146" y1="50" x2="146" y2="210"/><line x1="178" y1="50" x2="178" y2="210"/>
+    </g>
+    <g fill="#7aa2f7" opacity="0.85">
+      <rect x="52" y="52" width="156" height="28" rx="6"/>
+      <rect x="52" y="116" width="156" height="28" rx="6" opacity="0.55"/>
+      <rect x="52" y="180" width="156" height="28" rx="6" opacity="0.3"/>
+    </g>
+    <text x="130" y="240" text-anchor="middle" fill="#565f89" font-size="11.5" font-family="monospace">row r → [r*5+0 … r*5+4]</text>
+    <text x="130" y="260" text-anchor="middle" fill="#565f89" font-size="11.5" font-family="monospace">例 row0 = [0,1,2,3,4]</text>
+  </g>
+
+  <!-- columns grid -->
+  <g>
+    <rect x="280" y="50" width="160" height="160" rx="10" fill="#1f2335" stroke="#414868"/>
+    <g stroke="#2f3549" stroke-width="1">
+      <line x1="280" y1="82" x2="440" y2="82"/><line x1="280" y1="114" x2="440" y2="114"/>
+      <line x1="280" y1="146" x2="440" y2="146"/><line x1="280" y1="178" x2="440" y2="178"/>
+      <line x1="312" y1="50" x2="312" y2="210"/><line x1="344" y1="50" x2="344" y2="210"/>
+      <line x1="376" y1="50" x2="376" y2="210"/><line x1="408" y1="50" x2="408" y2="210"/>
+    </g>
+    <g fill="#7dcfff" opacity="0.85">
+      <rect x="282" y="52" width="28" height="156" rx="6"/>
+      <rect x="346" y="52" width="28" height="156" rx="6" opacity="0.55"/>
+      <rect x="410" y="52" width="28" height="156" rx="6" opacity="0.3"/>
+    </g>
+    <text x="360" y="240" text-anchor="middle" fill="#565f89" font-size="11.5" font-family="monospace">col c → [0*5+c … 4*5+c]</text>
+    <text x="360" y="260" text-anchor="middle" fill="#565f89" font-size="11.5" font-family="monospace">例 col0 = [0,5,10,15,20]</text>
+  </g>
+
+  <!-- diagonals grid -->
+  <g>
+    <rect x="510" y="50" width="160" height="160" rx="10" fill="#1f2335" stroke="#414868"/>
+    <g stroke="#2f3549" stroke-width="1">
+      <line x1="510" y1="82" x2="670" y2="82"/><line x1="510" y1="114" x2="670" y2="114"/>
+      <line x1="510" y1="146" x2="670" y2="146"/><line x1="510" y1="178" x2="670" y2="178"/>
+      <line x1="542" y1="50" x2="542" y2="210"/><line x1="574" y1="50" x2="574" y2="210"/>
+      <line x1="606" y1="50" x2="606" y2="210"/><line x1="638" y1="50" x2="638" y2="210"/>
+    </g>
+    <g fill="#ff9e64" opacity="0.9">
+      <rect x="512" y="52" width="28" height="28" rx="6"/><rect x="544" y="84" width="28" height="28" rx="6"/>
+      <rect x="576" y="116" width="28" height="28" rx="6"/><rect x="608" y="148" width="28" height="28" rx="6"/>
+      <rect x="640" y="180" width="28" height="28" rx="6"/>
+    </g>
+    <g fill="#e0af68" opacity="0.75">
+      <rect x="640" y="52" width="28" height="28" rx="6"/><rect x="608" y="84" width="28" height="28" rx="6"/>
+      <rect x="544" y="148" width="28" height="28" rx="6"/><rect x="512" y="180" width="28" height="28" rx="6"/>
+    </g>
+    <rect x="576" y="116" width="28" height="28" rx="6" fill="none" stroke="#f7768e" stroke-width="2"/>
+    <text x="590" y="240" text-anchor="middle" fill="#565f89" font-size="11.5" font-family="monospace">[0,6,12,18,24] / [4,8,12,16,20]</text>
+    <text x="590" y="260" text-anchor="middle" fill="#565f89" font-size="11.5">中央12は両対角に属する(赤枠)</text>
+  </g>
+
+  <text x="360" y="304" text-anchor="middle" fill="#a9b1d6" font-size="12.5">5 + 5 + 2 = 12ライン。FREEなし仕様なので、対角も含めて全ライン「5マス全部」が必要</text>
+</svg>
+<figcaption>図9-1: 12ラインの内訳。ラインは判定コードから分離された「ただのデータ」</figcaption>
+</figure>
+
+<h2 id="index-math"><span class="h-no">9.4</span>インデックスの数学</h2>
+
+<p><a href="04-collections.html#grid-index">第4章の変換式</a>がそのままライン生成式になります。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>ライン</th><th>式</th><th>生成されるインデックス</th></tr>
+  <tr><td>横(row r)</td><td><code>r * 5 + col</code>(col=0..4)</td><td>row0: 0,1,2,3,4 / row3: 15,16,17,18,19</td></tr>
+  <tr><td>縦(col c)</td><td><code>row * 5 + c</code>(row=0..4)</td><td>col2: 2,7,12,17,22</td></tr>
+  <tr><td>左上→右下</td><td><code>k * 6</code>(k=0..4)</td><td>0, 6, 12, 18, 24(1行進む+1列進む=+6)</td></tr>
+  <tr><td>右上→左下</td><td><code>(k + 1) * 4</code>(k=0..4)</td><td>4, 8, 12, 16, 20(1行進む−1列=+4)</td></tr>
+</table>
+</div>
+
+<p>
+  対角2本はリテラルで書いています。式でも書けますが、たった2本なら「目で検算できる具体値」の方が読みやすい、という判断です。
+  横・縦は規則が自明なので式で生成 — <strong>どちらで書くかは「読み手が検証しやすい方」で選ぶ</strong>のがおすすめです。
+</p>
+
+<h2 id="status-type"><span class="h-no">9.5</span>Status型 — 判定結果のドメイン表現</h2>
+
+<pre><code class="language-elm">type Status
+    = Playing
+    | Reach Int
+    | Bingo Int</code></pre>
+
+<p>
+  <a href="03-types.html#custom-types">第3章</a>で予告したカスタム型の実戦投入です。
+  「リーチかつビンゴ」のような矛盾は型レベルで存在せず、本数(Int)は必要な形にだけ付きます。
+  使う側(Main)は <code>case</code> で3分岐を書き切ることを強制されるので、「ビンゴ表示のし忘れ」も構造的に起きません。
+</p>
+
+<h2 id="status-derivation"><span class="h-no">9.6</span>status関数 — 判定の本体</h2>
+
+<p>処理は3段の素直なパイプラインです。</p>
+
+<ol>
+  <li><strong>数える</strong> — 12ライン各々について、開いているマスの数を数える(<code>counts : List Int</code>、長さ12)</li>
+  <li><strong>集計する</strong> — 5のライン数(<code>bingoCount</code>)と4のライン数(<code>reachCount</code>)を出す</li>
+  <li><strong>優先順位を付けて確定する</strong> — ビンゴ &gt; リーチ &gt; 通常 の順で1つに畳む</li>
+</ol>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="status関数の処理フロー。punchedと12ラインからcountsを作り、5の本数と4の本数を数え、優先順位でStatusを確定する">
+  <defs>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <rect x="20" y="30" width="180" height="60" rx="12" fill="#24283b" stroke="#7aa2f7"/>
+  <text x="110" y="55" text-anchor="middle" fill="#7aa2f7" font-size="12.5" font-family="monospace">punched: Array Bool</text>
+  <text x="110" y="76" text-anchor="middle" fill="#565f89" font-size="11">開閉パターン(数字不要!)</text>
+
+  <rect x="20" y="110" width="180" height="60" rx="12" fill="#24283b" stroke="#bb9af7"/>
+  <text x="110" y="135" text-anchor="middle" fill="#bb9af7" font-size="12.5" font-family="monospace">lines(12本)</text>
+  <text x="110" y="156" text-anchor="middle" fill="#565f89" font-size="11">ただのデータ</text>
+
+  <path d="M 200 60 Q 250 70 290 92" fill="none" stroke="#565f89" stroke-width="1.5" marker-end="url(#ag)"/>
+  <path d="M 200 140 Q 250 130 290 112" fill="none" stroke="#565f89" stroke-width="1.5" marker-end="url(#ag)"/>
+
+  <rect x="294" y="72" width="176" height="60" rx="12" fill="#24283b" stroke="#7dcfff"/>
+  <text x="382" y="97" text-anchor="middle" fill="#7dcfff" font-size="12.5" font-family="monospace">counts: List Int</text>
+  <text x="382" y="118" text-anchor="middle" fill="#565f89" font-size="11">例 [5,4,1,0,2,4,…](12個)</text>
+
+  <line x1="470" y1="102" x2="520" y2="102" stroke="#565f89" stroke-width="1.5" marker-end="url(#ag)"/>
+
+  <rect x="524" y="46" width="176" height="52" rx="12" fill="#24283b" stroke="#9ece6a"/>
+  <text x="612" y="68" text-anchor="middle" fill="#9ece6a" font-size="12" font-family="monospace">bingoCount = 5の本数</text>
+  <text x="612" y="88" text-anchor="middle" fill="#565f89" font-size="11">例: 1</text>
+
+  <rect x="524" y="112" width="176" height="52" rx="12" fill="#24283b" stroke="#ff9e64"/>
+  <text x="612" y="134" text-anchor="middle" fill="#ff9e64" font-size="12" font-family="monospace">reachCount = 4の本数</text>
+  <text x="612" y="154" text-anchor="middle" fill="#565f89" font-size="11">例: 2</text>
+
+  <rect x="130" y="210" width="460" height="66" rx="12" fill="#1f2335" stroke="#e0af68" stroke-width="1.5"/>
+  <text x="360" y="238" text-anchor="middle" fill="#e0af68" font-size="13" font-weight="bold">優先順位で1つに確定</text>
+  <text x="360" y="262" text-anchor="middle" fill="#a9b1d6" font-size="12" font-family="monospace">bingo&gt;0 → Bingo n / reach&gt;0 → Reach n / それ以外 → Playing</text>
+
+  <path d="M 612 168 Q 612 200 560 214" fill="none" stroke="#565f89" stroke-width="1.5" marker-end="url(#ag)"/>
+  <path d="M 612 98 Q 700 160 590 212" fill="none" stroke="#565f89" stroke-width="1.5" marker-end="url(#ag)"/>
+</svg>
+<figcaption>図9-2: statusの3段パイプライン。「数える→集計→確定」で迷いどころがない</figcaption>
+</figure>
+
+<div class="callout callout--note">
+  <span class="callout__label">仕様の機微</span>
+  <p>
+    ビンゴ成立中は、他にリーチのラインがあっても表示は「BINGO!」だけです(if の優先順位で表現)。
+    また「4マス開いたライン」はビンゴ済みラインとは別カウントなので、
+    <code>Reach 2</code> は「あと1マスのラインが2本」という正確な意味を持ちます。
+    こういう細かい仕様は文章で書くと曖昧になりがちですが、<strong>この20行のifがそのまま仕様書</strong>になっています。
+  </p>
+</div>
+
+<h3 id="count-punched">countPunched — 数える部品</h3>
+
+<pre><code class="language-elm">countPunched : Array Bool -> List Int -> Int
+countPunched punched line =
+    line
+        |> List.filter (\index -> Array.get index punched == Just True)
+        |> List.length</code></pre>
+
+<p>
+  <a href="02-syntax.html#pipeline">第2章のパイプライン</a>で図解した実物です。
+  <code>Array.get</code> の <code>Maybe Bool</code> を <code>== Just True</code> で潰す —
+  範囲外(<code>Nothing</code>)も未開(<code>Just False</code>)も等しく「開いていない」に落ちる、堅牢で短い書き方です。
+</p>
+
+<h2 id="transition"><span class="h-no">9.7</span>状態遷移として眺める</h2>
+
+<p>
+  <code>status</code> は毎回ゼロから計算する純粋関数ですが、タップのたびに呼ばれるので、
+  結果の系列は「状態遷移」に見えます。Mainはこの遷移の<strong>エッジ(変わり目)</strong>を利用して演出を出します。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="状態遷移図。Playing、Reach、Bingoの間をタップで行き来する。非BingoからBingoへの遷移の瞬間だけ演出が発火する">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ece6a"/>
+    </marker>
+  </defs>
+
+  <ellipse cx="120" cy="110" rx="80" ry="44" fill="#24283b" stroke="#a9b1d6" stroke-width="1.5"/>
+  <text x="120" y="105" text-anchor="middle" fill="#c0caf5" font-size="14" font-family="monospace" font-weight="bold">Playing</text>
+  <text x="120" y="126" text-anchor="middle" fill="#565f89" font-size="11">通常</text>
+
+  <ellipse cx="360" cy="110" rx="80" ry="44" fill="#24283b" stroke="#ff9e64" stroke-width="1.5"/>
+  <text x="360" y="105" text-anchor="middle" fill="#ff9e64" font-size="14" font-family="monospace" font-weight="bold">Reach n</text>
+  <text x="360" y="126" text-anchor="middle" fill="#565f89" font-size="11">あと1マス×n本</text>
+
+  <ellipse cx="600" cy="110" rx="80" ry="44" fill="#24283b" stroke="#9ece6a" stroke-width="2"/>
+  <text x="600" y="105" text-anchor="middle" fill="#9ece6a" font-size="14" font-family="monospace" font-weight="bold">Bingo n</text>
+  <text x="600" y="126" text-anchor="middle" fill="#565f89" font-size="11">成立×n本</text>
+
+  <g stroke="#565f89" stroke-width="1.5" fill="none">
+    <path d="M 196 92 Q 240 76 282 92" marker-end="url(#ah)"/>
+    <path d="M 282 128 Q 240 144 196 128" marker-end="url(#ah)"/>
+    <path d="M 522 128 Q 480 144 438 128" marker-end="url(#ah)"/>
+  </g>
+  <path d="M 438 92 Q 480 76 520 92" fill="none" stroke="#9ece6a" stroke-width="2.5" marker-end="url(#ahg)"/>
+
+  <text x="239" y="66" text-anchor="middle" fill="#565f89" font-size="11">開ける</text>
+  <text x="239" y="160" text-anchor="middle" fill="#565f89" font-size="11">閉じる(誤タップ取消)</text>
+  <text x="480" y="62" text-anchor="middle" fill="#9ece6a" font-size="11.5" font-weight="bold">★この矢印の瞬間だけ演出発火</text>
+  <text x="480" y="160" text-anchor="middle" fill="#565f89" font-size="11">閉じれば戻る</text>
+
+  <text x="360" y="222" text-anchor="middle" fill="#a9b1d6" font-size="12">Mainの update は「タップ前のstatus」と「タップ後のstatus」を比べ、</text>
+  <text x="360" y="244" text-anchor="middle" fill="#a9b1d6" font-size="12">(非Bingo → Bingo)のエッジでだけ celebrating = True にする(第11章)</text>
+</svg>
+<figcaption>図9-3: 判定を「遷移」として使うのはMainの仕事。Judgeはあくまで写真1枚の判定に徹する</figcaption>
+</figure>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 9</span>
+  <ol>
+    <li>replで試す: <code>import Judge</code> は使えないので、アプリ内で <code>Debug.log "status" (Judge.status punched)</code> を仕込んでタップごとの判定値をコンソールで観察する(<code>--optimize</code> ではDebugが使えないので、開発ビルド <code>elm make src/Main.elm --output=elm.js</code> で)。確認後は必ず消す。</li>
+    <li>「ダブルリーチ以上のときだけステータスを点滅させる」には、どの層(Judge / Main / CSS)に何を足すのが最小か設計してみる。</li>
+    <li>斜めを判定対象から外した「やさしいビンゴ」に改造する(<code>diagonals</code> を消すだけ。<code>lines</code> が10本になっても他のコードが一切壊れないことを確認)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="08-card.html"><span class="dir">← 前へ</span>08 Card.elm — カード生成</a>
+  <a href="10-storage.html" class="pager__next"><span class="dir">次へ →</span>10 Storage.elm — 保存と復元</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

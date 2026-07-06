@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 Storage.elm — 保存と復元 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 10</span>
+<h1>Storage.elm — 保存と復元</h1>
+<p class="lead">
+  FR-03(カード保持)の中核です。リロードしても同じカード・同じ穴あけ状態に戻る —
+  その信頼性は「保存形式の定義」と「復元時の検証」をこの1ファイルに集約することで実現しています。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#schema">保存スキーマ</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#encode">encode — 型付き値をJSONへ</a></li>
+    <li><a href="#decoder">decoder — バージョン確認つきの門番</a></li>
+    <li><a href="#exact-length">exactLength — 自作の検証部品</a></li>
+    <li><a href="#fallback-flow">復元フローの全体像</a></li>
+    <li><a href="#ts-compare">TypeScript実装との構造比較</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="schema"><span class="h-no">10.1</span>保存スキーマ</h2>
+
+<p>localStorageのキーは <code>bingo-card-v1</code> 1つだけ。値は次のJSONです(要件定義書 §5と同一)。</p>
+
+<pre><code class="language-json">{
+  "version": 1,
+  "createdAt": "2026-07-06T12:34:56Z",
+  "grid":    [3, 22, 41, 48, 67, 9, 18, ...],
+  "punched": [false, true, false, ...]
+}</code></pre>
+
+<div class="table-scroll">
+<table>
+  <tr><th>フィールド</th><th>型</th><th>制約</th><th>意味</th></tr>
+  <tr><td><code>version</code></td><td>number</td><td>= 1</td><td>スキーマ版数。形式変更時の互換判定用</td></tr>
+  <tr><td><code>createdAt</code></td><td>string</td><td>ISO8601(UTC)</td><td>カード発行日時(表示には未使用のメタ情報)</td></tr>
+  <tr><td><code>grid</code></td><td>number[]</td><td><strong>長さ25</strong>・行優先</td><td>盤面の数字</td></tr>
+  <tr><td><code>punched</code></td><td>boolean[]</td><td><strong>長さ25</strong></td><td>開閉状態</td></tr>
+</table>
+</div>
+
+<h2 id="full-code"><span class="h-no">10.2</span>全コード</h2>
+
+<span class="file-label">src/Storage.elm(全文)</span>
+<pre><code class="language-elm">module Storage exposing (Saved, decoder, encode)
+
+import Array exposing (Array)
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
+
+
+type alias Saved =
+    { createdAt : String
+    , grid : Array Int
+    , punched : Array Bool
+    }
+
+
+currentVersion : Int
+currentVersion =
+    1
+
+
+encode : Saved -> Encode.Value
+encode saved =
+    Encode.object
+        [ ( "version", Encode.int currentVersion )
+        , ( "createdAt", Encode.string saved.createdAt )
+        , ( "grid", Encode.array Encode.int saved.grid )
+        , ( "punched", Encode.array Encode.bool saved.punched )
+        ]
+
+
+decoder : Decoder Saved
+decoder =
+    Decode.field "version" Decode.int
+        |> Decode.andThen
+            (\version ->
+                if version == currentVersion then
+                    Decode.map3 Saved
+                        (Decode.field "createdAt" Decode.string)
+                        (Decode.field "grid" (Decode.array Decode.int)
+                            |> Decode.andThen (exactLength 25)
+                        )
+                        (Decode.field "punched" (Decode.array Decode.bool)
+                            |> Decode.andThen (exactLength 25)
+                        )
+
+                else
+                    Decode.fail
+                        ("未対応の保存バージョンです: "
+                            ++ String.fromInt version
+                        )
+            )
+
+
+exactLength : Int -> Array a -> Decoder (Array a)
+exactLength n array =
+    if Array.length array == n then
+        Decode.succeed array
+
+    else
+        Decode.fail
+            ("長さが "
+                ++ String.fromInt n
+                ++ " であるべきところ "
+                ++ String.fromInt (Array.length array)
+                ++ " でした"
+            )</code></pre>
+
+<p>
+  <code>Saved</code> はModelのうち<strong>永続化する3フィールドだけ</strong>を抜き出したレコードです(<a href="07-overview.html#model-design">第7章</a>)。
+  「保存の形」と「実行中の形」を型として分けることで、UI一時状態(ダイアログ表示中など)がうっかり保存される事故を防いでいます。
+</p>
+
+<h2 id="encode"><span class="h-no">10.3</span>encode — 型付き値をJSONへ</h2>
+
+<p>
+  <code>Encode.object</code> に「キーと値のペアのリスト」を渡すだけです。注目は <code>version</code> の行 —
+  呼び出し側は versionを渡しません。<strong>「今のスキーマ版数を知っているのはStorageだけ」</strong>という責務の置き方で、
+  Main側にスキーマ知識が漏れません。
+</p>
+
+<pre><code class="language-elm">( "grid", Encode.array Encode.int saved.grid )
+--         ^^^^^^^^^^^^ ^^^^^^^^^^
+--         Arrayを変換   要素の変換方法を渡す(高階関数)</code></pre>
+
+<h2 id="decoder"><span class="h-no">10.4</span>decoder — バージョン確認つきの門番</h2>
+
+<p>デコードは2段構えです。</p>
+
+<ol>
+  <li><strong>まずversionだけ読む</strong> — <code>Decode.field "version" Decode.int</code></li>
+  <li><strong>結果を見てから本体の読み取り方を決める</strong> — <code>Decode.andThen</code>。一致すれば <code>map3</code> で本体へ、不一致なら <code>Decode.fail</code></li>
+</ol>
+
+<p>
+  「前段の結果が次の処理を決める」ので、ここでも <code>andThen</code> です
+  (<a href="08-card.html#pick">乱数のandThen</a>・<a href="03-types.html#maybe">MaybeのandThen</a>と同じパターン。3回目の再会です)。
+  <code>Decode.map3 Saved</code> は「3つの読み取りがすべて成功したらSavedを組む」— 1つでも失敗すれば全体が <code>Err</code> になります。
+</p>
+
+<div class="callout callout--note">
+  <span class="callout__label">フィールドの順番</span>
+  <p>
+    <code>map3 Saved dA dB dC</code> の dA/dB/dC は、<code>Saved</code> のフィールド宣言順
+    (createdAt → grid → punched)に対応します。順番を入れ替えると型が合わずコンパイルエラーになるので、
+    「気づかず入れ替わっていた」事故は起きません。
+  </p>
+</div>
+
+<h2 id="exact-length"><span class="h-no">10.5</span>exactLength — 自作の検証部品</h2>
+
+<p>
+  「数値の配列である」だけでは不十分で、<strong>長さがちょうど25</strong>でなければ盤面として成立しません。
+  そこで「デコード成功後の値に追加の検証をかける」部品を自作しています。
+</p>
+
+<pre><code class="language-elm">exactLength : Int -> Array a -> Decoder (Array a)
+exactLength n array =
+    if Array.length array == n then
+        Decode.succeed array      -- 検証OK: 値をそのまま通す
+    else
+        Decode.fail "長さが..."    -- 検証NG: デコード全体を失敗させる</code></pre>
+
+<p>
+  <code>Decode.succeed</code> / <code>Decode.fail</code> は「必ず成功/必ず失敗するデコーダ」。
+  これを <code>andThen</code> でつなぐと、<strong>任意のビジネスルールをデコード工程に組み込めます</strong>。
+  「パースと検証を別工程にしない」— この一体化が、不正データがModelに入る隙間をなくしています。
+</p>
+
+<h2 id="fallback-flow"><span class="h-no">10.6</span>復元フローの全体像</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="復元フローの分岐図。flagsのJSONがdecoderの各検証を通ればOkで復元、versionや型や長さのどこかで失敗すればErrになり新規カード発行にフォールバックする">
+  <defs>
+    <marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+    <marker id="aig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ece6a"/>
+    </marker>
+    <marker id="air" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#f7768e"/>
+    </marker>
+  </defs>
+
+  <rect x="250" y="20" width="220" height="50" rx="12" fill="#24283b" stroke="#7dcfff"/>
+  <text x="360" y="51" text-anchor="middle" fill="#7dcfff" font-size="13" font-family="monospace">flags(生のJSON値)</text>
+
+  <line x1="360" y1="70" x2="360" y2="100" stroke="#565f89" stroke-width="1.5" marker-end="url(#ai)"/>
+
+  <!-- checks -->
+  <g font-size="12" font-family="monospace">
+    <rect x="210" y="104" width="300" height="40" rx="10" fill="#1f2335" stroke="#414868"/>
+    <text x="360" y="129" text-anchor="middle" fill="#c0caf5">version == 1 ?</text>
+
+    <rect x="210" y="164" width="300" height="40" rx="10" fill="#1f2335" stroke="#414868"/>
+    <text x="360" y="189" text-anchor="middle" fill="#c0caf5">3フィールドの存在と型OK ?</text>
+
+    <rect x="210" y="224" width="300" height="40" rx="10" fill="#1f2335" stroke="#414868"/>
+    <text x="360" y="249" text-anchor="middle" fill="#c0caf5">grid・punched の長さ == 25 ?</text>
+  </g>
+
+  <g stroke="#565f89" stroke-width="1.5">
+    <line x1="360" y1="144" x2="360" y2="160" marker-end="url(#ai)"/>
+    <line x1="360" y1="204" x2="360" y2="220" marker-end="url(#ai)"/>
+  </g>
+
+  <!-- OK path -->
+  <path d="M 360 264 L 360 300" stroke="#9ece6a" stroke-width="2" marker-end="url(#aig)"/>
+  <rect x="235" y="304" width="250" height="60" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="2"/>
+  <text x="360" y="330" text-anchor="middle" fill="#9ece6a" font-size="13" font-weight="bold" font-family="monospace">Ok Saved</text>
+  <text x="360" y="351" text-anchor="middle" fill="#a9b1d6" font-size="11.5">同じカード・同じ穴あけで再開</text>
+
+  <!-- Err paths -->
+  <g stroke="#f7768e" stroke-width="1.5" fill="none">
+    <path d="M 510 124 Q 600 130 620 160" marker-end="url(#air)"/>
+    <path d="M 510 184 Q 590 190 615 210" marker-end="url(#air)"/>
+    <path d="M 510 244 Q 580 250 608 262" marker-end="url(#air)"/>
+  </g>
+  <g fill="#f7768e" font-size="11">
+    <text x="530" y="112">初回(null) / 旧版</text>
+    <text x="545" y="176">欠落・型違い</text>
+    <text x="540" y="238">改ざん・破損</text>
+  </g>
+
+  <rect x="540" y="270" width="160" height="94" rx="12" fill="#24283b" stroke="#f7768e" stroke-width="2"/>
+  <text x="620" y="298" text-anchor="middle" fill="#f7768e" font-size="13" font-weight="bold" font-family="monospace">Err</text>
+  <text x="620" y="320" text-anchor="middle" fill="#a9b1d6" font-size="11.5">新規カード発行へ</text>
+  <text x="620" y="340" text-anchor="middle" fill="#565f89" font-size="10.5">乱数+時刻のCmd発注</text>
+  <text x="620" y="356" text-anchor="middle" fill="#565f89" font-size="10.5">(クラッシュしない)</text>
+
+  <text x="360" y="404" text-anchor="middle" fill="#565f89" font-size="12">どの経路でも結末は「復元」か「新規発行」の2つだけ。「起動できない」という第3の結末が存在しない。</text>
+</svg>
+<figcaption>図10-1: 復元フロー。すべての異常系がErrという1本の道に合流する</figcaption>
+</figure>
+
+<h2 id="ts-compare"><span class="h-no">10.7</span>TypeScript実装との構造比較</h2>
+
+<p>
+  同じ要件をTypeScriptで書く場合との違いは「書けるかどうか」ではなく<strong>「書き忘れられるかどうか」</strong>です。
+</p>
+
+<div class="compare">
+  <div>
+    <h4>TypeScript(検証は自己責任)</h4>
+    <pre><code class="language-js">// as でキャストした瞬間、型は「自己申告」になる
+const saved = JSON.parse(raw) as SavedState;
+
+// 長さ25の検証を書き忘れても
+// コンパイルは通ってしまう
+// → 壊れたデータが実行時に爆発する可能性</code></pre>
+  </div>
+  <div>
+    <h4>Elm(検証なしでは型が作れない)</h4>
+    <pre><code class="language-elm">-- Decode.Value から Saved を得る方法は
+-- decoderを通す以外に存在しない
+Decode.decodeValue Storage.decoder flags
+
+-- 「検証を書き忘れたSaved」は
+-- 言語仕様上、構築できない</code></pre>
+  </div>
+</div>
+
+<p>
+  TypeScriptでもzod等のバリデータで同等の堅牢さは実現できます。違いは、Elmでは<strong>それが選択肢ではなく唯一の方法</strong>だという点です。
+  要件定義書(Elm版)に「復元時の検証が言語的に強制されるため構造的に堅牢」と書いたのは、この仕組みのことでした。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 10</span>
+  <ol>
+    <li><a href="06-json-ports.html#exercise">第6章演習</a>の破壊実験をまだやっていなければここで。特に「punchedを24個に削る」改ざんで <code>exactLength</code> が働くことを確認する。</li>
+    <li>スキーマv2を設計してみる: <code>punched</code> を「開いたインデックスの配列(<code>[0,12,24]</code>形式)」に変える場合、<code>encode</code>/<code>decoder</code>/<code>currentVersion</code> をどう変えるか。旧v1データを読んだときの挙動はどうあるべきか(マイグレーションするか、捨てるか)。</li>
+    <li>発展: v1もv2も読める「マイグレーション付きdecoder」を <code>Decode.andThen</code> の分岐で書いてみる。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="09-judge.html"><span class="dir">← 前へ</span>09 Judge.elm — ライン判定</a>
+  <a href="11-main.html" class="pager__next"><span class="dir">次へ →</span>11 Main.elm — 全体の配線</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

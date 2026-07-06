@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 型システム | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 基礎編</p>
+<span class="chapter-tag">CHAPTER 03</span>
+<h1>型システム — ありえない状態を作れなくする</h1>
+<p class="lead">
+  Elmの型は「エラーを見つける道具」を超えて、「不正な状態をそもそも表現できなくする設計の道具」です。
+  ビンゴアプリの <code>Status</code> 型と <code>Maybe</code> を軸に見ていきます。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#type-annotation">型注釈の読み方(復習+型変数)</a></li>
+    <li><a href="#type-alias">type alias — 構造に名前を付ける</a></li>
+    <li><a href="#custom-types">カスタム型 — このアプリの主役</a></li>
+    <li><a href="#pattern-match">パターンマッチと網羅性チェック</a></li>
+    <li><a href="#maybe">Maybe — 「無いかもしれない」を型にする</a></li>
+    <li><a href="#result">Result — 「失敗するかもしれない」を型にする</a></li>
+    <li><a href="#no-null">なぜElmに実行時例外がないのか</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="type-annotation"><span class="h-no">3.1</span>型注釈の読み方(復習+型変数)</h2>
+
+<p>小文字で始まる型は<strong>型変数</strong>(TSのジェネリクスの <code>T</code> に相当)です。アプリの実シグネチャで読んでみます。</p>
+
+<span class="file-label">src/Card.elm より</span>
+<pre><code class="language-elm">pick : Int -> List a -> Random.Generator (List a)</code></pre>
+
+<ul>
+  <li><code>a</code> は「何でもよいが、<strong>同じ <code>a</code> は同じ型</strong>」。Intのリストを渡せばIntのリストの抽選器が返る。</li>
+  <li>最後の <code>-&gt;</code> の右側が返り値。それ以外は引数。</li>
+  <li>括弧 <code>(List a)</code> は型引数の区切り。<code>Random.Generator (List a)</code> = 「List a を作るGenerator」。</li>
+</ul>
+
+<div class="callout callout--term">
+  <span class="callout__label">用語</span>
+  <p>
+    <code>comparable</code> のような特別な型変数もあります(比較可能な型なら何でも、の意味)。
+    検証用の <code>Verify.elm</code> にある <code>unique : List comparable -&gt; List comparable</code> で使っています。
+  </p>
+</div>
+
+<h2 id="type-alias"><span class="h-no">3.2</span>type alias — 構造に名前を付ける</h2>
+
+<p>
+  <code>type alias</code> は既存の型に<strong>別名</strong>を付けるだけです。新しい型を作るわけではありません。
+</p>
+
+<span class="file-label">src/Card.elm より</span>
+<pre><code class="language-elm">{-| カード本体。行優先(row-major)で並んだ 25 個の数字。 -}
+type alias Card =
+    Array Int</code></pre>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">type alias Model =
+    { grid : Card
+    , punched : Array Bool
+    , createdAt : String
+    , confirmingReset : Bool
+    , celebrating : Bool
+    }</code></pre>
+
+<p>
+  <code>Card</code> と <code>Array Int</code> はコンパイラにとって同一ですが、
+  シグネチャに <code>Card</code> と書いてあれば「これはビンゴカードだ」と人間に伝わります。
+  レコードの alias(<code>Model</code> や <code>Saved</code>)は、このアプリの<strong>データ設計書そのもの</strong>になっています。
+</p>
+
+<h2 id="custom-types"><span class="h-no">3.3</span>カスタム型 — このアプリの主役</h2>
+
+<p>
+  <code>type</code>(aliasなし)は<strong>新しい型をゼロから定義</strong>します。
+  「いくつかの形のうち、必ずどれか1つ」を表す型で、直和型・代数的データ型とも呼ばれます。
+  アプリの判定結果はこの仕組みで表現しています。
+</p>
+
+<span class="file-label">src/Judge.elm より</span>
+<pre><code class="language-elm">type Status
+    = Playing
+    | Reach Int      -- リーチのライン数を持つ
+    | Bingo Int      -- ビンゴのライン数を持つ</code></pre>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Status型の図解: Playing、Reach Int、Bingo Intの3つの形のどれか1つだけを取る">
+  <rect x="20" y="24" width="680" height="210" rx="16" fill="#1f2335" stroke="#414868"/>
+  <text x="40" y="56" fill="#bb9af7" font-size="15" font-weight="bold" font-family="monospace">type Status</text>
+  <text x="240" y="56" fill="#565f89" font-size="12.5">値は必ずこの3つの形のどれか「1つだけ」</text>
+
+  <rect x="48" y="84" width="180" height="110" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="138" y="126" text-anchor="middle" fill="#7aa2f7" font-size="15" font-family="monospace" font-weight="bold">Playing</text>
+  <text x="138" y="156" text-anchor="middle" fill="#a9b1d6" font-size="12">データなし</text>
+  <text x="138" y="176" text-anchor="middle" fill="#565f89" font-size="11.5">「通常」</text>
+
+  <rect x="268" y="84" width="180" height="110" rx="12" fill="#24283b" stroke="#ff9e64" stroke-width="1.5"/>
+  <text x="358" y="126" text-anchor="middle" fill="#ff9e64" font-size="15" font-family="monospace" font-weight="bold">Reach 2</text>
+  <text x="358" y="156" text-anchor="middle" fill="#a9b1d6" font-size="12">Int を1つ抱えている</text>
+  <text x="358" y="176" text-anchor="middle" fill="#565f89" font-size="11.5">「リーチ ×2」</text>
+
+  <rect x="488" y="84" width="180" height="110" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="578" y="126" text-anchor="middle" fill="#9ece6a" font-size="15" font-family="monospace" font-weight="bold">Bingo 1</text>
+  <text x="578" y="156" text-anchor="middle" fill="#a9b1d6" font-size="12">Int を1つ抱えている</text>
+  <text x="578" y="176" text-anchor="middle" fill="#565f89" font-size="11.5">「BINGO!」</text>
+
+  <text x="360" y="222" text-anchor="middle" fill="#565f89" font-size="12">「リーチかつビンゴ」のような矛盾した値は、そもそも作れない</text>
+</svg>
+<figcaption>図3-1: カスタム型 Status。コンストラクタ(Playing/Reach/Bingo)は「値を作る関数」でもある</figcaption>
+</figure>
+
+<p>もしこれをbooleanフラグで設計すると、こうなります。</p>
+
+<div class="compare">
+  <div>
+    <h4>フラグ設計(ありえない状態が作れてしまう)</h4>
+    <pre><code class="language-elm">-- ダメな例
+type alias BadStatus =
+    { isReach : Bool
+    , isBingo : Bool
+    }
+
+-- isReach = True かつ isBingo = True って何?
+-- リーチ数はどこに持つ?</code></pre>
+  </div>
+  <div>
+    <h4>カスタム型(正しい状態しか存在できない)</h4>
+    <pre><code class="language-elm">type Status
+    = Playing
+    | Reach Int
+    | Bingo Int
+
+-- 矛盾した組み合わせは型レベルで存在しない
+-- 必要なデータ(本数)は必要な形にだけ付く</code></pre>
+  </div>
+</div>
+
+<div class="callout callout--tip">
+  <span class="callout__label">設計指針</span>
+  <p>
+    Elmコミュニティの合言葉が <strong>“Make impossible states impossible”</strong>(ありえない状態を表現不可能にせよ)。
+    boolの組み合わせで状態を持ちたくなったら、カスタム型にできないか考えるのがElm流です。
+  </p>
+</div>
+
+<h2 id="pattern-match"><span class="h-no">3.4</span>パターンマッチと網羅性チェック</h2>
+
+<p>
+  カスタム型の値は <code>case</code> で分解します。このとき<strong>全コンストラクタを網羅しないとコンパイルエラー</strong>。
+  「リーチの表示を忘れた」という書き漏らしが、原理的に起きません。
+</p>
+
+<p>網羅性が威力を発揮している実例が、月の変換です。12パターン書かないとビルドが通りません。</p>
+
+<span class="file-label">src/Main.elm より(抜粋)</span>
+<pre><code class="language-elm">monthToInt : Time.Month -> Int
+monthToInt month =
+    case month of
+        Time.Jan ->
+            1
+
+        Time.Feb ->
+            2
+
+        -- …中略(Mar〜Nov)…
+
+        Time.Dec ->
+            12</code></pre>
+
+<p>タプルへのマッチも頻出です。update内の「ビンゴになった瞬間」の検出は、変更前後のステータスの<strong>ペア</strong>に対するマッチで書いています。</p>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">becameBingo =
+    case ( statusBefore, statusAfter ) of
+        ( Bingo _, _ ) ->
+            False    -- もともとビンゴなら「新規達成」ではない
+
+        ( _, Bingo _ ) ->
+            True     -- ビンゴでない → ビンゴ になった瞬間
+
+        _ ->
+            False</code></pre>
+
+<div class="callout callout--warn">
+  <span class="callout__label">ワイルドカード _ の注意</span>
+  <p>
+    <code>_</code>(何にでもマッチ)を使うと網羅性チェックが効かなくなります。
+    上の例のような「残り全部は同じ扱い」という意図が明確な場面に限定し、
+    <code>Status</code> のような業務的な分岐では全パターンを書き切るのが安全です。
+  </p>
+</div>
+
+<h2 id="maybe"><span class="h-no">3.5</span>Maybe — 「無いかもしれない」を型にする</h2>
+
+<p>
+  Elmには <code>null</code> / <code>undefined</code> がありません。「値が無いかもしれない」は標準ライブラリの
+  カスタム型 <code>Maybe</code> で表現します。定義はこれだけです。
+</p>
+
+<pre><code class="language-elm">type Maybe a
+    = Just a      -- 値がある(中身はa)
+    | Nothing     -- 値がない</code></pre>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maybeの図解: Array.get 12 punched は、範囲内ならJust True、範囲外ならNothingを返し、caseで両方の処理を強制される">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <rect x="20" y="30" width="250" height="64" rx="12" fill="#24283b" stroke="#7dcfff" stroke-width="1.5"/>
+  <text x="145" y="57" text-anchor="middle" fill="#7dcfff" font-size="13.5" font-family="monospace" font-weight="bold">Array.get 12 punched</text>
+  <text x="145" y="79" text-anchor="middle" fill="#a9b1d6" font-size="11.5">「12番目のマスの開閉は?」</text>
+
+  <line x1="270" y1="50" x2="420" y2="50" stroke="#9ece6a" stroke-width="1.5" marker-end="url(#a4)"/>
+  <text x="345" y="38" text-anchor="middle" fill="#9ece6a" font-size="12">インデックスが範囲内</text>
+  <line x1="270" y1="80" x2="420" y2="128" stroke="#f7768e" stroke-width="1.5" marker-end="url(#a4)"/>
+  <text x="330" y="122" text-anchor="middle" fill="#f7768e" font-size="12">範囲外(バグ等)</text>
+
+  <rect x="424" y="24" width="180" height="52" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="514" y="56" text-anchor="middle" fill="#9ece6a" font-size="14" font-family="monospace" font-weight="bold">Just True</text>
+
+  <rect x="424" y="106" width="180" height="52" rx="12" fill="#24283b" stroke="#f7768e" stroke-width="1.5"/>
+  <text x="514" y="138" text-anchor="middle" fill="#f7768e" font-size="14" font-family="monospace" font-weight="bold">Nothing</text>
+
+  <rect x="20" y="196" width="680" height="80" rx="12" fill="#1f2335" stroke="#414868"/>
+  <text x="40" y="226" fill="#a9b1d6" font-size="12.5">JSなら: punched[12] が undefined でも気づかず進み、後で「undefined is not a function」</text>
+  <text x="40" y="252" fill="#9ece6a" font-size="12.5">Elmなら: Maybe Bool が返るので、Nothing の処理を書かない限りコンパイルが通らない</text>
+</svg>
+<figcaption>図3-2: 配列アクセスが返すのは Bool ではなく Maybe Bool。「無い場合」の処理をコンパイラが強制する</figcaption>
+</figure>
+
+<p>アプリでの代表的な扱い方は3通り登場します。</p>
+
+<span class="file-label">src/Main.elm より — ① caseで分解</span>
+<pre><code class="language-elm">toggle : Int -> Array Bool -> Array Bool
+toggle index punched =
+    case Array.get index punched of
+        Just isPunched ->
+            Array.set index (not isPunched) punched
+
+        Nothing ->
+            punched    -- 範囲外なら何もしない</code></pre>
+
+<span class="file-label">src/Main.elm より — ② 比較で潰す</span>
+<pre><code class="language-elm">isPunched =
+    Array.get index punched == Just True</code></pre>
+
+<span class="file-label">src/Card.elm より — ③ Maybe.andThen / withDefault で連鎖</span>
+<pre><code class="language-elm">columns
+    |> List.drop col
+    |> List.head                                          -- Maybe (List Int)
+    |> Maybe.andThen (\column -> column |> List.drop row |> List.head)
+    |> Maybe.withDefault 0                                -- 最後に既定値で確定</code></pre>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE</span>
+  <p>
+    <code>Maybe.andThen</code> は「前段が <code>Just</code> のときだけ次のMaybe処理を行う」連結です。
+    <code>Nothing</code> はそのまま素通りするので、if の入れ子なしで「どこかで失敗したら全体も失敗」が書けます。
+  </p>
+</div>
+
+<h2 id="result"><span class="h-no">3.6</span>Result — 「失敗するかもしれない」を型にする</h2>
+
+<p>
+  <code>Maybe</code> の「無い」に<strong>理由</strong>を付けたい場合は <code>Result</code> を使います。
+</p>
+
+<pre><code class="language-elm">type Result error value
+    = Ok value       -- 成功(結果を抱える)
+    | Err error      -- 失敗(理由を抱える)</code></pre>
+
+<p>
+  アプリでは<strong>保存データの復元</strong>で登場します。JSから渡されたJSONの検証結果が <code>Result</code> で返り、
+  成功なら復元・失敗なら新規カードと、両方の道をcaseで書き切ります(全文は<a href="11-main.html#init">第11章</a>)。
+</p>
+
+<span class="file-label">src/Main.elm より(骨格)</span>
+<pre><code class="language-elm">init flags =
+    case Decode.decodeValue Storage.decoder flags of
+        Ok saved ->
+            -- 検証済みデータで復元
+            ...
+
+        Err _ ->
+            -- 壊れていた/初回 → 新しいカードを作る
+            ...</code></pre>
+
+<h2 id="no-null"><span class="h-no">3.7</span>なぜElmに実行時例外がないのか</h2>
+
+<p>ここまでの部品が揃うと、冒頭の「ランタイム例外が起きない」のからくりが説明できます。</p>
+
+<ul>
+  <li><code>null</code> / <code>undefined</code> が<strong>言語に存在しない</strong> → 「無いかもしれない」は必ず <code>Maybe</code> になる</li>
+  <li>例外throwが<strong>言語に存在しない</strong> → 「失敗するかもしれない」は必ず <code>Result</code> になる</li>
+  <li><code>Maybe</code> / <code>Result</code> はカスタム型 → case の<strong>網羅性チェック</strong>で「失敗側の処理」を書かないとコンパイルが通らない</li>
+  <li>すべてイミュータブル → 「いつの間にか書き換わっていた」が起きない</li>
+</ul>
+
+<p>
+  つまり「例外をうまく捕まえる」のではなく、<strong>例外という概念自体を型に置き換えた</strong>のがElmです。
+  残る例外源はJSとの境界(JSON)だけで、それも<a href="06-json-ports.html">第6章</a>のDecoderが防波堤になります。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 3</span>
+  <ol>
+    <li><code>src/Judge.elm</code> の <code>Status</code> に <code>| DoubleBingo</code> を一時的に追加してビルドし、コンパイラが「caseが網羅されていない」と<strong>どこを</strong>指摘するか確認する(確認したら戻す)。</li>
+    <li><code>elm repl</code> で <code>Array.get 100 (Array.fromList [1,2,3])</code> を評価し、<code>Nothing</code> が返ることを確認する。</li>
+    <li><code>Maybe.withDefault 0 (Just 42)</code> と <code>Maybe.withDefault 0 Nothing</code> の結果を予想してから試す。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="02-syntax.html"><span class="dir">← 前へ</span>02 基礎文法</a>
+  <a href="04-collections.html" class="pager__next"><span class="dir">次へ →</span>04 List・Array・レコード</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

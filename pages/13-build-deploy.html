@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 ビルドと公開 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 13</span>
+<h1>ビルドと公開 — Cloudflare Workersへ</h1>
+<p class="lead">
+  最終章です。<code>elm make</code> の成果物を Cloudflare Workers(Static Assets)で世界に公開し、
+  イベント当日の運用チェックリストまで用意します。おまけとして、開発中に使ったロジック自動検証の仕組みも紹介します。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#build">ビルド — elm make と --optimize</a></li>
+    <li><a href="#artifacts">配布物はファイル3つ</a></li>
+    <li><a href="#local-run">ローカル確認</a></li>
+    <li><a href="#cloudflare">Cloudflare Workersへのデプロイ</a></li>
+    <li><a href="#deploy-flow">デプロイパイプライン全体図</a></li>
+    <li><a href="#ops-checklist">イベント当日の運用チェックリスト</a></li>
+    <li><a href="#verify-extra">おまけ: Verify.elm — ロジックの自動検証</a></li>
+    <li><a href="#troubleshoot">トラブルシューティング</a></li>
+  </ol>
+</nav>
+
+<h2 id="build"><span class="h-no">13.1</span>ビルド — elm make と --optimize</h2>
+
+<pre><code class="language-bash">cd app
+
+# 開発ビルド(Debug.log が使える・エラー表示リッチ)
+elm make src/Main.elm --output=elm.js
+
+# 本番ビルド(最適化)
+elm make src/Main.elm --optimize --output=elm.js</code></pre>
+
+<p><code>--optimize</code> は主に次を行います。</p>
+
+<ul>
+  <li><strong>デッドコード除去(DCE)</strong> — 使っていない関数を成果物から消す。関数単位で効くので、巨大なパッケージから1関数だけ使っても太らない</li>
+  <li><strong>レコードフィールド名の短縮</strong> — <code>punched</code> のような名前が1〜2文字に</li>
+  <li><strong><code>Debug.*</code> の使用禁止</strong> — デバッグコードの消し忘れがビルドエラーになる(親切な強制)</li>
+</ul>
+
+<p>
+  このアプリの場合、成果物 <code>elm.js</code> は約150KB(未圧縮)。さらに縮めたい場合はminifierを重ねます(任意)。
+</p>
+
+<pre><code class="language-bash"># 任意: terser で圧縮(150KB → 約30KB、gzip配信後は約10KB台)
+npx terser elm.js --compress "pure_funcs=[F2,F3,F4,F5,F6,F7,F8,F9,A2,A3,A4,A5,A6,A7,A8,A9],pure_getters,unsafe_comps,unsafe" --mangle --output=elm.min.js</code></pre>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE</span>
+  <p>
+    <code>pure_funcs</code> の呪文はElm公式ガイド推奨のオプションで、Elmが生成するカリー化ラッパー(F2〜A9)を
+    純粋関数とみなして積極的に消してよい、という指示です。10人のイベントなら未圧縮でも実用上問題ありません。
+  </p>
+</div>
+
+<h2 id="artifacts"><span class="h-no">13.2</span>配布物はファイル3つ</h2>
+
+<p>デプロイ用フォルダ(ここでは <code>dist/</code>)を作り、静的ファイルを集めます。</p>
+
+<pre><code class="language-bash">mkdir -p dist
+cp index.html style.css elm.js dist/</code></pre>
+
+<div class="table-scroll">
+<table>
+  <tr><th>ファイル</th><th>役割</th><th>サイズ感</th></tr>
+  <tr><td><code>index.html</code></td><td>マウント先 + グルーJS(約20行)</td><td>2KB</td></tr>
+  <tr><td><code>style.css</code></td><td>モバイルUI + TokyoNightテーマ</td><td>7KB</td></tr>
+  <tr><td><code>elm.js</code></td><td>アプリ本体(コンパイル済み)</td><td>150KB(未圧縮)</td></tr>
+</table>
+</div>
+
+<p>
+  サーバーサイドの処理はゼロ、APIもDBもなし。<strong>「静的ファイル3つを配るだけ」までアプリを削ぎ落とせた</strong>のは、
+  全状態をlocalStorageに置く設計(要件の「サーバー側に状態を持たない」)の成果です。
+</p>
+
+<h2 id="local-run"><span class="h-no">13.3</span>ローカル確認</h2>
+
+<pre><code class="language-bash"># どちらでも。file:// 直開きより http:// 経由が確実
+python3 -m http.server 8000 --directory dist
+# または
+npx serve dist</code></pre>
+
+<p>
+  スマホ実機で確認するなら、PCと同じWi-Fiに繋いで <code>http://(PCのIP):8000</code> を開くのが手軽です。
+  確認観点: タップ反応 / リロードで状態復元 / リーチ・ビンゴ表示 / 演出 / リセット確認ダイアログ。
+</p>
+
+<h2 id="cloudflare"><span class="h-no">13.4</span>Cloudflare Workersへのデプロイ</h2>
+
+<p>
+  Cloudflare Workers の Static Assets 機能を使うと、静的ファイル群を無料枠でグローバルCDN配信できます。
+  必要なのは設定ファイル1つとコマンド2つです。
+</p>
+
+<span class="file-label">app/wrangler.jsonc(新規作成)</span>
+<pre><code class="language-json">{
+  "name": "bingo-card",
+  "compatibility_date": "2026-07-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}</code></pre>
+
+<pre><code class="language-bash"># Cloudflareアカウントでログイン(初回のみ・ブラウザが開く)
+npx wrangler login
+
+# デプロイ(数秒で完了)
+npx wrangler deploy
+
+# → https://bingo-card.あなたのサブドメイン.workers.dev が発行される</code></pre>
+
+<div class="callout callout--tip">
+  <span class="callout__label">TIP</span>
+  <p>
+    発行される <code>*.workers.dev</code> のURLは社内イベント用途なら十分です(要件で確認済み)。
+    独自ドメインを当てたい場合もWorkersの設定画面から数クリックで追加できます。
+    再デプロイは <code>elm make → cp → wrangler deploy</code> の繰り返しだけなので、必要ならシェルスクリプト化しておくと快適です。
+  </p>
+</div>
+
+<h2 id="deploy-flow"><span class="h-no">13.5</span>デプロイパイプライン全体図</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="デプロイの流れ。srcのElmファイルをelm makeでビルドし、distに3ファイルを集め、wrangler deployでCloudflareのCDNに配置し、参加者のスマホがURLで取得する">
+  <defs>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+
+  <rect x="20" y="40" width="150" height="90" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="95" y="70" text-anchor="middle" fill="#bb9af7" font-size="13" font-weight="bold" font-family="monospace">src/*.elm</text>
+  <text x="95" y="92" text-anchor="middle" fill="#565f89" font-size="10.5">Main / Card / Judge</text>
+  <text x="95" y="108" text-anchor="middle" fill="#565f89" font-size="10.5">Storage / Ports</text>
+
+  <line x1="170" y1="85" x2="222" y2="85" stroke="#565f89" stroke-width="1.5" marker-end="url(#ak)"/>
+  <text x="196" y="70" text-anchor="middle" fill="#7dcfff" font-size="10.5" font-family="monospace">elm make</text>
+  <text x="196" y="102" text-anchor="middle" fill="#565f89" font-size="10">--optimize</text>
+
+  <rect x="226" y="40" width="150" height="90" rx="12" fill="#24283b" stroke="#e0af68" stroke-width="1.5"/>
+  <text x="301" y="70" text-anchor="middle" fill="#e0af68" font-size="13" font-weight="bold" font-family="monospace">dist/</text>
+  <text x="301" y="92" text-anchor="middle" fill="#565f89" font-size="10.5">index.html / style.css</text>
+  <text x="301" y="108" text-anchor="middle" fill="#565f89" font-size="10.5">elm.js</text>
+
+  <line x1="376" y1="85" x2="428" y2="85" stroke="#565f89" stroke-width="1.5" marker-end="url(#ak)"/>
+  <text x="402" y="70" text-anchor="middle" fill="#ff9e64" font-size="10.5" font-family="monospace">wrangler</text>
+  <text x="402" y="102" text-anchor="middle" fill="#565f89" font-size="10">deploy</text>
+
+  <rect x="432" y="40" width="150" height="90" rx="12" fill="#24283b" stroke="#ff9e64" stroke-width="1.5"/>
+  <text x="507" y="70" text-anchor="middle" fill="#ff9e64" font-size="12.5" font-weight="bold">Cloudflare</text>
+  <text x="507" y="90" text-anchor="middle" fill="#a9b1d6" font-size="10.5">Workers Static Assets</text>
+  <text x="507" y="108" text-anchor="middle" fill="#565f89" font-size="10">グローバルCDN</text>
+
+  <line x1="582" y1="85" x2="634" y2="85" stroke="#565f89" stroke-width="1.5" marker-end="url(#ak)"/>
+  <text x="608" y="70" text-anchor="middle" fill="#9ece6a" font-size="10.5">https</text>
+
+  <rect x="638" y="48" width="62" height="74" rx="12" fill="#16161e" stroke="#9ece6a" stroke-width="1.5"/>
+  <rect x="648" y="58" width="42" height="44" rx="4" fill="#1f2335" stroke="#2f3549"/>
+  <text x="669" y="114" text-anchor="middle" fill="#9ece6a" font-size="9.5">参加者×12</text>
+
+  <rect x="120" y="190" width="480" height="70" rx="12" fill="#1f2335" stroke="#414868"/>
+  <text x="360" y="218" text-anchor="middle" fill="#a9b1d6" font-size="12">運用: イベント開始直前にSlackへURLを投稿 → 各自アクセス</text>
+  <text x="360" y="242" text-anchor="middle" fill="#565f89" font-size="11.5">アクセスした瞬間に各端末で個別のカードが生成される(サーバーは配るだけ)</text>
+</svg>
+<figcaption>図13-1: パイプライン全景。ビルド→コピー→デプロイの3コマンドで本番更新</figcaption>
+</figure>
+
+<h2 id="ops-checklist"><span class="h-no">13.6</span>イベント当日の運用チェックリスト</h2>
+
+<p>要件定義書の運用リスク欄をチェックリスト化したものです。</p>
+
+<ul>
+  <li><strong>前日まで</strong>: デプロイ済みURLをスマホ実機(iOS/Android両方)で最終確認。リセット→再発行→リロード復元の一連を通す</li>
+  <li><strong>URL配布</strong>: 開始直前にSlack投稿。「<strong>普通のブラウザで開く</strong>(プライベートブラウズだとカードが消えることがある)」「<strong>同じ端末・同じブラウザで開き続ける</strong>」の2点を添える</li>
+  <li><strong>アナウンス</strong>: 「中央FREEなし」を口頭でも一言(紙のビンゴに慣れた人向け)</li>
+  <li><strong>誤操作対応</strong>: 間違えて開けたマスは再タップで戻せる、を最初に案内</li>
+  <li><strong>カード消失時</strong>: リセットで再発行 → 読み上げ済み番号は司会の記録から自己申告で開け直す(性善説運用)</li>
+  <li><strong>抽選</strong>: 既存の抽選アプリを司会のPCで(FR-07は実装スコープ外のまま)</li>
+</ul>
+
+<h2 id="verify-extra"><span class="h-no">13.7</span>おまけ: Verify.elm — ロジックの自動検証</h2>
+
+<p>
+  <code>src/Verify.elm</code> は配布物には不要ですが、開発中の品質確認に使った仕掛けとして残してあります。
+  UIなしでロジックだけ動かす <code>Platform.worker</code> というTEAの変種を使い、
+  <strong>本物の <code>Card.generator</code> と <code>Judge.status</code> をNode.js上で機械検証</strong>します。
+</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>検証対象</th><th>内容</th></tr>
+  <tr><td>Card(300枚生成)</td><td>25マスあるか / 各列が正しい範囲(B:1-15…)か / 列内に重複がないか</td></tr>
+  <tr><td>Judge(9パターン)</td><td>空盤面=Playing、4連=Reach、5連=Bingo、対角、二重リーチ、全開=Bingo 12 など</td></tr>
+  <tr><td>Storage(往復)</td><td>encode→decodeで元に戻るか / 不正な長さのデータを拒否するか</td></tr>
+</table>
+</div>
+
+<pre><code class="language-bash"># コンパイル(UIなしなのでworker用の別ファイルに出力)
+elm make src/Verify.elm --output=verify.js
+
+# Node.jsから実行: portsで検証レポートを受け取る
+node -e '
+const { Elm } = require("./verify.js");
+const app = Elm.Verify.init();
+app.ports.report.subscribe(function (s) { console.log(s); });
+'
+# → OK: all checks passed (300 random cards)</code></pre>
+
+<p>
+  「UIから切り離して検証できる」のは、ロジックを純粋なモジュールに分離した設計(<a href="07-overview.html#modules">第7章</a>)の直接の恩恵です。
+  本格的にやるなら <code>elm-test</code> + <code>elm-explorations/test</code> がユニットテストの標準ですが、
+  仕組みの学習としてはこの手作りワーカーの方が「TEAが画面なしでも回る」ことが見えて面白いはずです。
+</p>
+
+<h2 id="troubleshoot"><span class="h-no">13.8</span>トラブルシューティング</h2>
+
+<div class="table-scroll">
+<table>
+  <tr><th>症状</th><th>原因と対処</th></tr>
+  <tr><td>画面が真っ白</td><td>ほぼ <code>elm.js</code> のパス違い。開発者ツールのNetworkで404を確認 → <code>index.html</code> の <code>src</code> を修正</td></tr>
+  <tr><td><code>app.ports is undefined</code></td><td>port宣言が使われずDCEで消えた、またはビルドし直し忘れ。<code>Ports.saveState</code> がコードから参照されているか確認して再ビルド</td></tr>
+  <tr><td>リロードでカードが変わってしまう</td><td>プライベートブラウズ/localStorage無効。通常モードで開き直す。<code>file://</code> 直開きの場合はローカルサーバー経由に</td></tr>
+  <tr><td><code>--optimize</code> でビルドエラー</td><td><code>Debug.log</code> 等の消し忘れ。エラーメッセージが場所を教えてくれるので素直に消す</td></tr>
+  <tr><td>デプロイしたのに画面が古い</td><td>ブラウザキャッシュ。ハードリロード(スマホなら履歴からサイトデータ削除)か、<code>elm.js?v=2</code> のようにクエリを付けてキャッシュバスト</td></tr>
+  <tr><td>elm makeがパッケージ取得で止まる</td><td>ネットワーク/プロキシの問題。一度成功すれば <code>~/.elm</code> にキャッシュされ、以後オフラインでもビルド可能</td></tr>
+</table>
+</div>
+
+<hr>
+
+<p>
+  以上で全13章、完走です。基礎文法から始めて、動くアプリの全行とその公開手順まで —
+  「Elmで小さなプロダクトを1つ、根拠を持って作り切る」ための材料はすべて手元に揃いました。
+  次の一歩は<a href="../app/index.html">アプリを開いて</a>、演習で気になったところを壊してみることです。コンパイラが必ず案内してくれます。
+</p>
+
+<nav class="pager">
+  <a href="12-ui-css.html"><span class="dir">← 前へ</span>12 UIとモバイルCSS</a>
+  <a href="../index.html" class="pager__next"><span class="dir">ホームへ →</span>全体目次に戻る</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

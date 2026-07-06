@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Card.elm — カード生成 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 08</span>
+<h1>Card.elm — 乱数でカードを作る</h1>
+<p class="lead">
+  「ランダム」は純粋関数の天敵です。Elmはそれを <code>Generator</code>(乱数の設計図)という値に閉じ込めて、
+  純粋なまま合成できるようにしました。FR-01(カード生成)の実装を通してこの仕組みを解剖します。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#spec">仕様の確認(FR-01)</a></li>
+    <li><a href="#full-code">全コード</a></li>
+    <li><a href="#generator-concept">Generator = 「乱数の設計図」</a></li>
+    <li><a href="#column-range">columnRange — 列の候補を作る</a></li>
+    <li><a href="#pick">pick — 重複なしにn個選ぶ再帰</a></li>
+    <li><a href="#sequence">sequence — Generatorのリストを畳む</a></li>
+    <li><a href="#to-row-major">toRowMajor — 列優先→行優先</a></li>
+    <li><a href="#wire">Mainとの接続</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="spec"><span class="h-no">8.1</span>仕様の確認(FR-01)</h2>
+
+<ul>
+  <li>5×5 = 25マス<strong>すべて</strong>に数字を置く(中央FREEなし)</li>
+  <li>列ごとの範囲: B列=1〜15、I列=16〜30、N列=31〜45、G列=46〜60、O列=61〜75</li>
+  <li>各列は15個の候補から<strong>重複なし</strong>で5個選ぶ</li>
+  <li>成果物は<a href="04-collections.html#grid-index">行優先の <code>Array Int</code>(長さ25)</a></li>
+</ul>
+
+<h2 id="full-code"><span class="h-no">8.2</span>全コード</h2>
+
+<p>まず全体を眺めてから、下で1つずつ解体します(ドキュメントコメントは抜粋)。</p>
+
+<span class="file-label">src/Card.elm(全文)</span>
+<pre><code class="language-elm">module Card exposing (Card, columnLabels, columnRange, generator)
+
+import Array exposing (Array)
+import Random
+
+
+type alias Card =
+    Array Int
+
+
+columnLabels : List String
+columnLabels =
+    [ "B", "I", "N", "G", "O" ]
+
+
+columnRange : Int -> List Int
+columnRange col =
+    List.range (col * 15 + 1) (col * 15 + 15)
+
+
+generator : Random.Generator Card
+generator =
+    List.range 0 4
+        |> List.map (\col -> pick 5 (columnRange col))
+        |> sequence
+        |> Random.map toRowMajor
+
+
+pick : Int -> List a -> Random.Generator (List a)
+pick n items =
+    if n &lt;= 0 || List.isEmpty items then
+        Random.constant []
+
+    else
+        Random.int 0 (List.length items - 1)
+            |> Random.andThen
+                (\index ->
+                    case List.drop index items of
+                        chosen :: _ ->
+                            let
+                                rest =
+                                    List.take index items ++ List.drop (index + 1) items
+                            in
+                            Random.map (\others -> chosen :: others) (pick (n - 1) rest)
+
+                        [] ->
+                            Random.constant []
+                )
+
+
+sequence : List (Random.Generator a) -> Random.Generator (List a)
+sequence generators =
+    List.foldr (Random.map2 (::)) (Random.constant []) generators
+
+
+toRowMajor : List (List Int) -> Card
+toRowMajor columns =
+    List.range 0 24
+        |> List.map
+            (\index ->
+                let
+                    row =
+                        index // 5
+
+                    col =
+                        modBy 5 index
+                in
+                columns
+                    |> List.drop col
+                    |> List.head
+                    |> Maybe.andThen (\column -> column |> List.drop row |> List.head)
+                    |> Maybe.withDefault 0
+            )
+        |> Array.fromList</code></pre>
+
+<h2 id="generator-concept"><span class="h-no">8.3</span>Generator = 「乱数の設計図」</h2>
+
+<p>
+  <code>Random.Generator a</code> は「実行すれば a 型の値が1つ出てくる<strong>レシピ</strong>」です。
+  レシピを書くこと自体は純粋(何度書いても同じレシピ)で、
+  <strong>実際に乱数を引く仕事はランタイムだけ</strong>が行います(<a href="05-tea.html#cmd">第5章のCmd</a>)。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Generatorの概念図。レシピを組み立てるのは純粋な世界、実行して乱数を得るのはランタイム">
+  <defs>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <rect x="20" y="40" width="330" height="150" rx="14" fill="#1f2335" stroke="#9ece6a"/>
+  <text x="185" y="68" text-anchor="middle" fill="#9ece6a" font-size="13" font-weight="bold">純粋な世界(Card.elm)</text>
+  <g font-family="monospace" font-size="12">
+    <rect x="44" y="84" width="282" height="30" rx="8" fill="#24283b" stroke="#414868"/>
+    <text x="185" y="104" text-anchor="middle" fill="#7dcfff">Random.int 0 14</text>
+    <rect x="44" y="122" width="282" height="30" rx="8" fill="#24283b" stroke="#414868"/>
+    <text x="185" y="142" text-anchor="middle" fill="#7dcfff">pick 5 (columnRange 0)</text>
+  </g>
+  <text x="185" y="176" text-anchor="middle" fill="#565f89" font-size="11">↑どちらも「設計図」という名の値。まだ何も起きない</text>
+
+  <line x1="350" y1="115" x2="430" y2="115" stroke="#565f89" stroke-width="2" marker-end="url(#ad)"/>
+  <text x="390" y="100" text-anchor="middle" fill="#ff9e64" font-size="11.5" font-family="monospace">Random.generate</text>
+
+  <rect x="434" y="40" width="266" height="150" rx="14" fill="#16161e" stroke="#ff9e64"/>
+  <text x="567" y="68" text-anchor="middle" fill="#ff9e64" font-size="13" font-weight="bold">ランタイム</text>
+  <text x="567" y="100" text-anchor="middle" fill="#a9b1d6" font-size="12">設計図どおりに乱数を引く</text>
+  <text x="567" y="130" text-anchor="middle" fill="#9ece6a" font-size="12" font-family="monospace">GotCard [3,22,41,...]</text>
+  <text x="567" y="152" text-anchor="middle" fill="#565f89" font-size="11">結果はMsgでupdateへ</text>
+</svg>
+<figcaption>図8-1: Generatorは「書く」と「引く」を分離する。だからカード生成ロジックは純粋なまま検証できる</figcaption>
+</figure>
+
+<p>設計図は関数で合成できます。この章で使う4つの道具を先に整理します。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>道具</th><th>型(簡略)</th><th>意味</th></tr>
+  <tr><td><code>Random.int lo hi</code></td><td><code>Generator Int</code></td><td>lo〜hiの整数を1つ</td></tr>
+  <tr><td><code>Random.constant x</code></td><td><code>Generator a</code></td><td>乱数を使わず必ずx(再帰の終端に便利)</td></tr>
+  <tr><td><code>Random.map / map2</code></td><td><code>(a→b) → Gen a → Gen b</code></td><td>結果を加工する設計図に組み替える</td></tr>
+  <tr><td><code>Random.andThen</code></td><td><code>(a→Gen b) → Gen a → Gen b</code></td><td><strong>前の結果を見てから</strong>次の設計図を決める</td></tr>
+</table>
+</div>
+
+<h2 id="column-range"><span class="h-no">8.4</span>columnRange — 列の候補を作る</h2>
+
+<pre><code class="language-elm">columnRange : Int -> List Int
+columnRange col =
+    List.range (col * 15 + 1) (col * 15 + 15)</code></pre>
+
+<p>
+  列番号(0〜4)から候補リストを算出します。<code>columnRange 2</code> なら <code>[31, …, 45]</code>。
+  「B=1〜15, I=16〜30, …」という仕様の規則性(各列15個ずつずれる)を、表引きではなく式で表現しています。
+  仕様が変わらない限り間違えようがない形です。
+</p>
+
+<h2 id="pick"><span class="h-no">8.5</span>pick — 重複なしにn個選ぶ再帰</h2>
+
+<p>
+  このモジュールの心臓部です。「重複なしに5個選ぶ」を、
+  <strong>「1個選んで候補から取り除き、残りから(n−1)個選ぶ」の再帰</strong>で表現します。
+  選んだ要素は次の候補に存在しないので、重複は<strong>構造的に</strong>起きません。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="pickの再帰の実行例。候補5個から3個選ぶ場合、1個選んでは候補から除くを3回繰り返し、選ばれた値が結果リストに積まれていく">
+  <defs>
+    <marker id="ae" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <text x="20" y="30" fill="#a9b1d6" font-size="13" font-family="monospace">例: pick 3 [10, 20, 30, 40, 50]</text>
+
+  <!-- step1 -->
+  <text x="20" y="66" fill="#7aa2f7" font-size="12.5" font-weight="bold">STEP 1</text>
+  <g font-family="monospace" font-size="12.5" text-anchor="middle">
+    <rect x="90" y="48" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="112" y="68" fill="#c0caf5">10</text>
+    <rect x="138" y="48" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="160" y="68" fill="#c0caf5">20</text>
+    <rect x="186" y="48" width="44" height="30" rx="7" fill="#24283b" stroke="#9ece6a" stroke-width="2"/><text x="208" y="68" fill="#9ece6a">30</text>
+    <rect x="234" y="48" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="256" y="68" fill="#c0caf5">40</text>
+    <rect x="282" y="48" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="304" y="68" fill="#c0caf5">50</text>
+  </g>
+  <text x="350" y="68" fill="#565f89" font-size="11.5">Random.int 0 4 → 2 が出た → 30 を選ぶ</text>
+  <text x="560" y="68" fill="#9ece6a" font-size="12" font-family="monospace">結果: [30, …</text>
+
+  <!-- step2 -->
+  <text x="20" y="130" fill="#7aa2f7" font-size="12.5" font-weight="bold">STEP 2</text>
+  <g font-family="monospace" font-size="12.5" text-anchor="middle">
+    <rect x="90" y="112" width="44" height="30" rx="7" fill="#24283b" stroke="#9ece6a" stroke-width="2"/><text x="112" y="132" fill="#9ece6a">10</text>
+    <rect x="138" y="112" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="160" y="132" fill="#c0caf5">20</text>
+    <rect x="186" y="112" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="208" y="132" fill="#c0caf5">40</text>
+    <rect x="234" y="112" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="256" y="132" fill="#c0caf5">50</text>
+  </g>
+  <text x="350" y="132" fill="#565f89" font-size="11.5">30が消えた4個から。0 が出た → 10 を選ぶ</text>
+  <text x="560" y="132" fill="#9ece6a" font-size="12" font-family="monospace">[30, 10, …</text>
+
+  <!-- step3 -->
+  <text x="20" y="194" fill="#7aa2f7" font-size="12.5" font-weight="bold">STEP 3</text>
+  <g font-family="monospace" font-size="12.5" text-anchor="middle">
+    <rect x="90" y="176" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="112" y="196" fill="#c0caf5">20</text>
+    <rect x="138" y="176" width="44" height="30" rx="7" fill="#24283b" stroke="#9ece6a" stroke-width="2"/><text x="160" y="196" fill="#9ece6a">40</text>
+    <rect x="186" y="176" width="44" height="30" rx="7" fill="#24283b" stroke="#414868"/><text x="208" y="196" fill="#c0caf5">50</text>
+  </g>
+  <text x="350" y="196" fill="#565f89" font-size="11.5">残り3個から。1 が出た → 40 を選ぶ</text>
+  <text x="560" y="196" fill="#9ece6a" font-size="12" font-family="monospace">[30, 10, 40]</text>
+
+  <!-- recursion structure -->
+  <rect x="20" y="240" width="680" height="180" rx="14" fill="#1f2335" stroke="#414868"/>
+  <text x="40" y="268" fill="#bb9af7" font-size="12.5" font-weight="bold">コードとの対応</text>
+  <g font-size="12" font-family="monospace">
+    <text x="40" y="298" fill="#7dcfff">Random.int 0 (List.length items - 1)</text>
+    <text x="420" y="298" fill="#565f89">… 何番目を選ぶか</text>
+    <text x="40" y="326" fill="#7dcfff">|&gt; Random.andThen (\index -&gt; …)</text>
+    <text x="420" y="326" fill="#565f89">… 出た目を見てから次を決める</text>
+    <text x="70" y="354" fill="#a9b1d6">rest = 選んだ要素を除いた残り</text>
+    <text x="420" y="354" fill="#565f89">… List.take ++ List.drop</text>
+    <text x="70" y="382" fill="#9ece6a">chosen :: (pick (n-1) rest の結果)</text>
+    <text x="420" y="382" fill="#565f89">… 再帰して先頭に積む</text>
+    <text x="40" y="410" fill="#e0af68">終端: n &lt;= 0 か候補が尽きたら Random.constant []</text>
+  </g>
+</svg>
+<figcaption>図8-2: pickの再帰。ステップごとに候補が縮むので、必ず停止し、必ず重複しない</figcaption>
+</figure>
+
+<p>2箇所だけ、初見で引っかかりやすいポイントを補足します。</p>
+
+<ul>
+  <li>
+    <strong>なぜ <code>andThen</code> なのか</strong> — 「何番目を選ぶか」の結果によって「残りの候補」が変わる、
+    つまり<strong>前の乱数の結果が次の設計図に影響する</strong>からです。独立した加工なら <code>map</code>、依存するなら <code>andThen</code>。
+    <a href="03-types.html#maybe">Maybe.andThen</a> と同じ発想が乱数にも通用しています。
+  </li>
+  <li>
+    <strong><code>case List.drop index items of</code> の <code>[]</code> 枝</strong> — indexは必ず範囲内なので実際には到達しませんが、
+    「リストは空かもしれない」という型の事実にはcaseで答える必要があります。
+    コメント付きで <code>Random.constant []</code> を返し「安全側に倒す」のがElm流の落とし所です。
+  </li>
+</ul>
+
+<h2 id="sequence"><span class="h-no">8.6</span>sequence — Generatorのリストを畳む</h2>
+
+<pre><code class="language-elm">sequence : List (Random.Generator a) -> Random.Generator (List a)
+sequence generators =
+    List.foldr (Random.map2 (::)) (Random.constant []) generators</code></pre>
+
+<p>
+  5列分の <code>pick</code> を作ると <code>List (Generator (List Int))</code>(設計図が5枚)になります。
+  欲しいのは「5列ぶんまとめて作る<strong>1枚の設計図</strong>」= <code>Generator (List (List Int))</code>。
+  この「リストと文脈の入れ替え」を1行でやるのが <code>sequence</code> です。
+</p>
+
+<p>
+  <a href="04-collections.html#transform">foldr</a> で右から畳みます。初期値は「空リストを返す設計図」、
+  畳み込み関数は <code>Random.map2 (::)</code> = 「設計図Aの結果を、設計図Bの結果(リスト)の先頭に積む設計図」。
+  展開するとこうなります。
+</p>
+
+<pre><code class="language-elm">sequence [ gB, gI, gN, gG, gO ]
+-- = map2 (::) gB (map2 (::) gI (map2 (::) gN (map2 (::) gG (map2 (::) gO (constant [])))))
+-- = 「gBの結果 :: gIの結果 :: … :: []」を一気に作る1枚の設計図</code></pre>
+
+<div class="callout callout--term">
+  <span class="callout__label">用語</span>
+  <p>
+    この形の関数は関数型言語で普遍的に <code>sequence</code> と呼ばれます(Maybe版・Result版・Promise.all も同じ形)。
+    「文脈(Generator/Maybe/…)のリスト → リストの文脈」という変換パターンとして覚えておくと、あらゆる場面で再会します。
+  </p>
+</div>
+
+<h2 id="to-row-major"><span class="h-no">8.7</span>toRowMajor — 列優先→行優先</h2>
+
+<p>
+  生成は「列ごと」に行いましたが(仕様が列単位のため)、盤面の保存・描画は<a href="04-collections.html#grid-index">行優先</a>です。
+  最後に並べ替えます。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="toRowMajorの図解。列ごとの5つのリストから、行優先25要素のArrayに並べ替える。index 6 は row 1 col 1 なので I列の2番目から取る">
+  <defs>
+    <marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#e0af68"/>
+    </marker>
+  </defs>
+  <text x="20" y="32" fill="#a9b1d6" font-size="13">columns(列優先: 生成直後の形)</text>
+  <g font-family="monospace" font-size="12">
+    <text x="20" y="62" fill="#7aa2f7">B: [ 3,  9, 14,  6, 11]</text>
+    <text x="20" y="90" fill="#7dcfff">I: [22, 18, 27, 30, 25]</text>
+    <text x="20" y="118" fill="#9ece6a">N: [41, 35, 39, 44, 33]</text>
+    <text x="20" y="146" fill="#e0af68">G: [48, 52, 57, 50, 46]</text>
+    <text x="20" y="174" fill="#f7768e">O: [67, 75, 62, 71, 70]</text>
+  </g>
+  <rect x="150" y="74" width="36" height="22" rx="5" fill="none" stroke="#7dcfff" stroke-width="1.5"/>
+
+  <path d="M 186 86 Q 300 120 388 150" fill="none" stroke="#e0af68" stroke-width="2" marker-end="url(#af)"/>
+
+  <g font-size="12.5" font-family="monospace">
+    <text x="330" y="52" fill="#a9b1d6">grid(行優先: index 0〜24)</text>
+    <text x="330" y="80" fill="#565f89">index 6 が欲しい場合:</text>
+    <text x="330" y="104" fill="#7dcfff">row = 6 // 5 = 1(列の中の位置)</text>
+    <text x="330" y="128" fill="#7dcfff">col = modBy 5 6 = 1(何列目か)</text>
+    <text x="330" y="168" fill="#e0af68">columns の 1番目(I列)の 1番目 = 18</text>
+  </g>
+
+  <g font-family="monospace" font-size="11.5" text-anchor="middle">
+    <rect x="330" y="196" width="360" height="34" rx="8" fill="#1f2335" stroke="#414868"/>
+    <text x="510" y="218" fill="#c0caf5">[ 3, 22, 41, 48, 67, 9, 18, 35, 52, 75, … ]</text>
+    <rect x="475" y="200" width="27" height="26" rx="5" fill="none" stroke="#e0af68" stroke-width="1.5"/>
+  </g>
+  <text x="510" y="252" text-anchor="middle" fill="#565f89" font-size="11">↑ index 6(row1, col1)に I列の2番目が入った</text>
+
+  <text x="20" y="300" fill="#565f89" font-size="12">List.head が Maybe を返すため、Maybe.andThen で2段掘り、最後に withDefault 0 で確定(実際には起きない保険)。</text>
+</svg>
+<figcaption>図8-3: 列優先→行優先の変換。第4章のインデックス式がここで働く</figcaption>
+</figure>
+
+<p>
+  25個それぞれのインデックスについて「何列目の何番目か」を計算し、その位置の値を取り出しています。
+  <code>List.head</code>/<code>List.drop</code> ベースの安全な取り出しなので、途中の型は <code>Maybe Int</code>。
+  仕様上必ず値がありますが、型に嘘をつけないので <code>Maybe.withDefault 0</code> で締めています。
+</p>
+
+<h2 id="wire"><span class="h-no">8.8</span>Mainとの接続</h2>
+
+<p>完成した設計図 <code>generator</code> は、Main側から <code>Random.generate</code> で「発注」されます。</p>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">Random.generate GotCard Card.generator
+-- 「Card.generator の設計図で1枚作って、結果を GotCard に包んで届けて」というCmd</code></pre>
+
+<p>
+  結果は <code>GotCard (Array Int)</code> というMsgとしてupdateに届きます(<a href="11-main.html#update">第11章</a>)。
+  Card.elmの中に「実行」は1行もない — この分離のおかげで、
+  検証ワーカー(Verify.elm)は同じ <code>generator</code> から300枚生成して制約を機械チェックできました。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 8</span>
+  <ol>
+    <li><code>columnRange</code> の 15 を 10 に変えてビルドし、何が起きるか観察する(生成範囲が変わるだけで、判定・保存は無傷なことを確認)。戻すのを忘れずに。</li>
+    <li>「中央FREEあり」版に改造してみる: <code>toRowMajor</code> の結果に対し <code>Array.set 12 0</code> で中央を0(=FREEの印)にし、view側で0のとき「FREE」と表示する。どのモジュールに手が入るか事前に予想してから着手する。</li>
+    <li>(頭の体操)<code>pick</code> の乱数を使わず「先頭からn個取る」偽物に差し替えたら、Verify.elm のどのチェックが落ちるか考える。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="07-overview.html"><span class="dir">← 前へ</span>07 アプリ全体設計</a>
+  <a href="09-judge.html" class="pager__next"><span class="dir">次へ →</span>09 Judge.elm — ライン判定</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

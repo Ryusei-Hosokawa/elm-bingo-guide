@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1b26">
+  <title>社内ビンゴ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- コンパイル済みの Elm アプリ本体 -->
+  <script src="elm.js"></script>
+
+  <!-- Elm と localStorage をつなぐグルーコード(これが JS の全て) -->
+  <script>
+    var STORAGE_KEY = "bingo-card-v1";
+
+    // 起動時: 保存データを読む。壊れていたら null(=Elm 側で新規発行)
+    function loadSavedState() {
+      try {
+        return JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+      } catch (error) {
+        return null;
+      }
+    }
+
+    var app = Elm.Main.init({
+      node: document.getElementById("app"),
+      flags: loadSavedState()
+    });
+
+    // Elm からの「保存して」という依頼を受けて書き込む
+    app.ports.saveState.subscribe(function (state) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (error) {
+        // プライベートブラウズ等で保存できない場合は黙って諦める
+        // (アプリはメモリ上の状態だけで動き続ける)
+      }
+    });
+  </script>
+</body>
+</html>

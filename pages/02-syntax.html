@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 基礎文法 | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 基礎編</p>
+<span class="chapter-tag">CHAPTER 02</span>
+<h1>基礎文法 — 値・関数・パイプライン</h1>
+<p class="lead">
+  Elmの文法は驚くほど小さく、予約語は25個程度しかありません。
+  この章では「ビンゴアプリのコードを読むのに必要な文法」を、実際のアプリのコード片で学びます。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#values">値と型注釈 — すべてイミュータブル</a></li>
+    <li><a href="#functions">関数 — 定義・適用・カリー化</a></li>
+    <li><a href="#pipeline">パイプライン演算子 |&gt;</a></li>
+    <li><a href="#if-case-let">if / case / let — すべて「式」</a></li>
+    <li><a href="#records-tuples">レコードとタプル</a></li>
+    <li><a href="#modules">モジュールと import</a></li>
+    <li><a href="#js-vs-elm">JavaScriptとの対比早見表</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="values"><span class="h-no">2.1</span>値と型注釈 — すべてイミュータブル</h2>
+
+<p>
+  Elmには <code>var</code> も <code>let</code>(JSの意味での)も再代入もありません。
+  「名前 = 値」と書いたら、それは永遠にその値です。定義の上の行に書く <code>名前 : 型</code> が型注釈です。
+</p>
+
+<span class="file-label">src/Storage.elm より</span>
+<pre><code class="language-elm">currentVersion : Int
+currentVersion =
+    1</code></pre>
+
+<span class="file-label">src/Card.elm より</span>
+<pre><code class="language-elm">columnLabels : List String
+columnLabels =
+    [ "B", "I", "N", "G", "O" ]</code></pre>
+
+<p>
+  <code>List String</code> は「文字列のリスト」。型引数は <code>&lt;&gt;</code> ではなく<strong>空白</strong>で渡します
+  (TSの <code>Array&lt;string&gt;</code> に相当)。主な基本型は
+  <code>Int</code> / <code>Float</code> / <code>Bool</code> / <code>String</code>、
+  コレクションは <code>List a</code> / <code>Array a</code> / タプル / レコードです。
+</p>
+
+<div class="callout callout--note">
+  <span class="callout__label">NOTE</span>
+  <p>
+    型注釈は実は省略可能で、コンパイラがすべて推論できます。
+    それでも全トップレベル定義に書くのがElmの慣習です。ドキュメントになり、エラーの位置も正確になります。
+  </p>
+</div>
+
+<h2 id="functions"><span class="h-no">2.2</span>関数 — 定義・適用・カリー化</h2>
+
+<p>
+  関数定義に <code>function</code> キーワードはなく、<strong>引数を名前の後に並べるだけ</strong>。
+  呼び出しも括弧・カンマなしで空白で並べます。<code>return</code> もありません(本体の式の値が返り値)。
+</p>
+
+<span class="file-label">src/Card.elm より</span>
+<pre><code class="language-elm">columnRange : Int -> List Int
+columnRange col =
+    List.range (col * 15 + 1) (col * 15 + 15)</code></pre>
+
+<pre><code class="language-elm">-- 呼び出し
+columnRange 0    -- [1, 2, ..., 15]     (B列の候補)
+columnRange 4    -- [61, 62, ..., 75]   (O列の候補)</code></pre>
+
+<p>
+  型注釈 <code>Int -&gt; List Int</code> は「Intを受け取り List Int を返す」。
+  引数が2つなら <code>Int -&gt; Int -&gt; Bool</code> のように <code>-&gt;</code> が続きます。
+  この記法の背景が<strong>カリー化</strong>です。Elmの関数はすべて「1引数関数の連鎖」で、
+  引数を一部だけ渡すと「残りを待つ関数」が返ります(部分適用)。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="カリー化の図解: 2引数関数addに引数を1つだけ渡すと、残り1つを待つ新しい関数が返る">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <text x="20" y="34" fill="#a9b1d6" font-size="13" font-family="monospace">add : Int -&gt; Int -&gt; Int</text>
+  <text x="20" y="56" fill="#565f89" font-size="12" font-family="monospace">add x y = x + y</text>
+
+  <rect x="20" y="86" width="196" height="60" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="118" y="112" text-anchor="middle" fill="#7aa2f7" font-size="14" font-family="monospace" font-weight="bold">add 10</text>
+  <text x="118" y="133" text-anchor="middle" fill="#a9b1d6" font-size="11.5">10だけ先に渡す(部分適用)</text>
+
+  <line x1="216" y1="116" x2="286" y2="116" stroke="#565f89" stroke-width="1.5" marker-end="url(#a2)"/>
+
+  <rect x="290" y="86" width="230" height="60" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="405" y="112" text-anchor="middle" fill="#bb9af7" font-size="13.5" font-family="monospace" font-weight="bold">Int -&gt; Int</text>
+  <text x="405" y="133" text-anchor="middle" fill="#a9b1d6" font-size="11.5">「あと1つ待ち」の新しい関数</text>
+
+  <line x1="520" y1="116" x2="590" y2="116" stroke="#565f89" stroke-width="1.5" marker-end="url(#a2)"/>
+  <text x="555" y="102" text-anchor="middle" fill="#7dcfff" font-size="12" font-family="monospace">5を渡す</text>
+
+  <rect x="594" y="86" width="106" height="60" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="647" y="122" text-anchor="middle" fill="#9ece6a" font-size="16" font-family="monospace" font-weight="bold">15</text>
+
+  <text x="20" y="196" fill="#565f89" font-size="12.5">つまり  add 10 5  は  ((add 10) 5)  の省略形。</text>
+  <text x="20" y="220" fill="#565f89" font-size="12.5">List.map (add 10) [1,2,3] のように「部分適用した関数」を渡す書き方が頻出します。</text>
+</svg>
+<figcaption>図2-1: カリー化と部分適用。「引数が足りない呼び出し」はエラーではなく関数を返す</figcaption>
+</figure>
+
+<h3 id="lambda">無名関数(ラムダ)</h3>
+
+<p><code>\引数 -&gt; 式</code> で書きます(<code>\</code> はλのつもり)。アプリでは <code>List.map</code> などに渡す場面で多用しています。</p>
+
+<span class="file-label">src/Judge.elm より</span>
+<pre><code class="language-elm">counts |> List.filter (\count -> count == 5) |> List.length</code></pre>
+
+<h2 id="pipeline"><span class="h-no">2.3</span>パイプライン演算子 |&gt;</h2>
+
+<p>
+  <code>x |&gt; f</code> は <code>f x</code> と完全に同じ意味です。それだけなのに、
+  「データが上から下に流れていく」形で処理を書けるため、Elmコードの読みやすさの主役になっています。
+</p>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="パイプラインの図解: リストがfilterを通り、lengthを通って数値になる流れ">
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#565f89"/>
+    </marker>
+  </defs>
+  <text x="20" y="30" fill="#a9b1d6" font-size="13">例: 「1ラインの開いたマス数」を数える(Judge.elm の実コード)</text>
+
+  <rect x="20" y="56" width="200" height="58" rx="12" fill="#24283b" stroke="#7aa2f7" stroke-width="1.5"/>
+  <text x="120" y="82" text-anchor="middle" fill="#c0caf5" font-size="13" font-family="monospace">line</text>
+  <text x="120" y="102" text-anchor="middle" fill="#565f89" font-size="11.5">[0, 1, 2, 3, 4]</text>
+
+  <line x1="120" y1="114" x2="120" y2="146" stroke="#565f89" stroke-width="1.5" marker-end="url(#a3)"/>
+  <text x="134" y="136" fill="#89ddff" font-size="13" font-family="monospace">|&gt; List.filter (マスが開いているか)</text>
+
+  <rect x="20" y="150" width="200" height="58" rx="12" fill="#24283b" stroke="#bb9af7" stroke-width="1.5"/>
+  <text x="120" y="176" text-anchor="middle" fill="#c0caf5" font-size="13" font-family="monospace">開いたマスだけ</text>
+  <text x="120" y="196" text-anchor="middle" fill="#565f89" font-size="11.5">[0, 2, 3]</text>
+
+  <line x1="120" y1="208" x2="120" y2="240" stroke="#565f89" stroke-width="1.5" marker-end="url(#a3)"/>
+  <text x="134" y="230" fill="#89ddff" font-size="13" font-family="monospace">|&gt; List.length</text>
+
+  <rect x="20" y="244" width="200" height="44" rx="12" fill="#24283b" stroke="#9ece6a" stroke-width="1.5"/>
+  <text x="120" y="272" text-anchor="middle" fill="#9ece6a" font-size="15" font-family="monospace" font-weight="bold">3</text>
+
+  <g font-size="12.5" fill="#565f89">
+    <text x="420" y="82">パイプなしで書くと…</text>
+    <text x="420" y="110" font-family="monospace" font-size="12">List.length</text>
+    <text x="440" y="130" font-family="monospace" font-size="12">(List.filter isPunched line)</text>
+    <text x="420" y="170">読み順が「内側から外側」になり、</text>
+    <text x="420" y="192">処理の流れと逆になる。</text>
+    <text x="420" y="228" fill="#9ece6a">|&gt; なら「上から順に読む」=</text>
+    <text x="420" y="250" fill="#9ece6a">処理の順番どおりに読める。</text>
+  </g>
+</svg>
+<figcaption>図2-2: パイプラインはデータの変換の流れをそのまま紙面に写す</figcaption>
+</figure>
+
+<span class="file-label">src/Card.elm より(実物のパイプライン)</span>
+<pre><code class="language-elm">generator : Random.Generator Card
+generator =
+    List.range 0 4
+        |> List.map (\col -> pick 5 (columnRange col))
+        |> sequence
+        |> Random.map toRowMajor</code></pre>
+
+<p>
+  「0〜4の列番号 → 各列の抽選器 → 1つにまとめる → 行優先に変換」という加工の流れが、
+  上から下へそのまま読めます(詳細は<a href="08-card.html">第8章</a>)。
+</p>
+
+<h3 id="composition">関数合成 &gt;&gt;</h3>
+
+<p><code>f &gt;&gt; g</code> は「fしてからg」という<strong>新しい関数</strong>を作ります。アプリでは日時文字列の整形で使っています。</p>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">pad =
+    String.fromInt >> String.padLeft 2 '0'
+
+-- pad 7 == "07"   (Int → String 変換してから、2桁になるよう '0' で埋める)</code></pre>
+
+<h2 id="if-case-let"><span class="h-no">2.4</span>if / case / let — すべて「式」</h2>
+
+<p>
+  Elmに「文(statement)」はありません。<code>if</code> も <code>case</code> も<strong>値を返す式</strong>です。
+  だから <code>else</code> は省略不可能ですし(値が無い分岐が作れてしまうため)、三項演算子も不要です。
+</p>
+
+<span class="file-label">src/Main.elm より — if式</span>
+<pre><code class="language-elm">if n > 1 then
+    "リーチ ×" ++ String.fromInt n
+
+else
+    "リーチ"</code></pre>
+
+<p>
+  <code>case 式 of</code> はパターンマッチです。型の「ありうる形」を場合分けし、
+  <strong>全パターンを網羅しないとコンパイルエラー</strong>になります(詳しくは<a href="03-types.html#pattern-match">第3章</a>)。
+</p>
+
+<span class="file-label">src/Main.elm より(説明用に簡略化)</span>
+<pre><code class="language-elm">statusBadge : Status -> ( String, String )
+statusBadge currentStatus =
+    case currentStatus of
+        Playing ->
+            ( "playing", "通常" )
+
+        Reach n ->
+            ( "reach", "リーチ" )
+
+        Bingo n ->
+            ( "bingo", "BINGO!" )</code></pre>
+
+<p>
+  <code>let 定義たち in 式</code> は、式の中でローカルな名前を付ける構文です。
+  update関数の中で「変更前の判定」「変更後の判定」を名付ける場面などで活躍します。
+</p>
+
+<span class="file-label">src/Judge.elm より — let式</span>
+<pre><code class="language-elm">status : Array Bool -> Status
+status punched =
+    let
+        counts =
+            List.map (countPunched punched) lines
+
+        bingoCount =
+            counts |> List.filter (\count -> count == 5) |> List.length
+
+        reachCount =
+            counts |> List.filter (\count -> count == 4) |> List.length
+    in
+    if bingoCount > 0 then
+        Bingo bingoCount
+
+    else if reachCount > 0 then
+        Reach reachCount
+
+    else
+        Playing</code></pre>
+
+<h2 id="records-tuples"><span class="h-no">2.5</span>レコードとタプル</h2>
+
+<p>
+  レコードはJSのオブジェクトに似た「名前付きフィールドの集まり」です。
+  ただしイミュータブルなので、「変更」は<strong>新しいレコードを作る専用構文</strong>で行います。ここはElmで最頻出の書き方です。
+</p>
+
+<pre><code class="language-elm">-- 作る
+model =
+    { grid = Array.empty
+    , punched = emptyPunched
+    , celebrating = False
+    }
+
+-- 読む(ドットアクセス)
+model.punched
+
+-- 「変更」する = 一部だけ差し替えた新しいレコードを作る
+{ model | celebrating = True }
+
+-- 複数フィールドも一度に
+{ model | punched = newPunched, celebrating = True }</code></pre>
+
+<div class="callout callout--warn">
+  <span class="callout__label">よくある誤解</span>
+  <p>
+    <code>{ model | ... }</code> は model 自体を書き換えて<strong>いません</strong>。
+    元の model は無傷のまま、新しい値ができるだけです。
+    「じゃあ状態はどう変わるの?」の答えが<a href="05-tea.html">The Elm Architecture(第5章)</a>です。
+  </p>
+</div>
+
+<p>
+  タプルは「名前のない少数の値の組」で、<code>( "reach", "リーチ" )</code> のように書きます(最大3要素)。
+  アプリでは <code>statusBadge</code> が「CSSクラス名と表示文言のペア」を返すのに使っています。
+</p>
+
+<h2 id="modules"><span class="h-no">2.6</span>モジュールと import</h2>
+
+<p>1ファイル = 1モジュールです。ファイル先頭で自分の名前と「外に見せるもの」を宣言します。</p>
+
+<span class="file-label">src/Card.elm 1行目</span>
+<pre><code class="language-elm">module Card exposing (Card, columnLabels, columnRange, generator)</code></pre>
+
+<p>
+  <code>exposing</code> に書かなかった定義(<code>pick</code> や <code>sequence</code>)はモジュールの外から見えません。
+  「公開APIを最小にする」がElmの流儀です。使う側はこう書きます。
+</p>
+
+<span class="file-label">src/Main.elm より</span>
+<pre><code class="language-elm">import Array exposing (Array)
+import Card exposing (Card)
+import Judge exposing (Status(..))
+import Json.Decode as Decode</code></pre>
+
+<ul>
+  <li><code>import Array exposing (Array)</code> — <code>Array</code> という<strong>型名だけ</strong>裸で使えるように。関数は <code>Array.get</code> のように接頭辞付きで呼ぶ。</li>
+  <li><code>Status(..)</code> — 型名に加えて、その<strong>コンストラクタ全部</strong>(<code>Playing</code>/<code>Reach</code>/<code>Bingo</code>)も裸で使えるように。</li>
+  <li><code>as Decode</code> — 長いモジュール名に別名を付ける。</li>
+</ul>
+
+<h2 id="js-vs-elm"><span class="h-no">2.7</span>JavaScriptとの対比早見表</h2>
+
+<div class="compare">
+  <div>
+    <h4>JavaScript / TypeScript</h4>
+    <pre><code class="language-js">// 関数
+const range = (col) =>
+  [...Array(15)].map((_, i) => col * 15 + i + 1);
+
+// 条件は文 or 三項演算子
+let label;
+if (n > 1) { label = `リーチ ×${n}`; }
+else { label = "リーチ"; }
+
+// オブジェクト更新(スプレッド)
+const next = { ...model, celebrating: true };
+
+// メソッドチェーン
+line.filter(isPunched).length;</code></pre>
+  </div>
+  <div>
+    <h4>Elm</h4>
+    <pre><code class="language-elm">-- 関数
+columnRange col =
+    List.range (col * 15 + 1) (col * 15 + 15)
+
+-- 条件は式(必ず値を返す)
+label =
+    if n > 1 then
+        "リーチ ×" ++ String.fromInt n
+    else
+        "リーチ"
+
+-- レコード更新構文
+next =
+    { model | celebrating = True }
+
+-- パイプライン
+line |> List.filter isPunched |> List.length</code></pre>
+  </div>
+</div>
+
+<div class="table-scroll">
+<table>
+  <tr><th>やりたいこと</th><th>JS/TS</th><th>Elm</th></tr>
+  <tr><td>文字列連結</td><td><code>a + b</code> / テンプレートリテラル</td><td><code>a ++ b</code>(<code>+</code>は数値専用)</td></tr>
+  <tr><td>数値→文字列</td><td><code>String(n)</code></td><td><code>String.fromInt n</code>(暗黙変換なし)</td></tr>
+  <tr><td>等値比較</td><td><code>===</code></td><td><code>==</code>(常に構造比較・安全)</td></tr>
+  <tr><td>不等</td><td><code>!==</code></td><td><code>/=</code></td></tr>
+  <tr><td>剰余</td><td><code>i % 5</code></td><td><code>modBy 5 i</code></td></tr>
+  <tr><td>整数除算</td><td><code>Math.floor(i / 5)</code></td><td><code>i // 5</code></td></tr>
+  <tr><td>コメント</td><td><code>//</code> <code>/* */</code></td><td><code>--</code> <code>{- -}</code></td></tr>
+</table>
+</div>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 2</span>
+  <p><code>elm repl</code> で次を試してください。</p>
+  <ol>
+    <li><code>List.range (2 * 15 + 1) (2 * 15 + 15)</code> を評価して、N列(3列目)の候補が31〜45になることを確認する。</li>
+    <li><code>add x y = x + y</code> を定義し、<code>List.map (add 100) [1,2,3]</code> で部分適用を体感する。</li>
+    <li><code>[1,2,3,4,5] |&gt; List.filter (\n -&gt; n &gt; 2) |&gt; List.length</code> をパイプなしの形に書き直してみる。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="01-intro.html"><span class="dir">← 前へ</span>01 Elmと教材の全体像</a>
+  <a href="03-types.html" class="pager__next"><span class="dir">次へ →</span>03 型システム</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>

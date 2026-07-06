@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 UIとモバイルCSS | Elm × ビンゴ 完全ガイド</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">本文へスキップ</a>
+
+<header class="site-header">
+  <a class="site-header__brand" href="../index.html">Elm × ビンゴ <span class="accent">完全ガイド</span></a>
+  <button type="button" class="menu-button" aria-expanded="false" aria-controls="global-nav">☰ 目次</button>
+</header>
+
+<div class="layout">
+<nav class="sidebar" id="global-nav" aria-label="全ページ">
+  <p class="sidebar__group">はじめに</p>
+  <ol>
+    <li><a href="../index.html"><span class="no">00</span> ホーム・全体目次</a></li>
+    <li><a href="01-intro.html"><span class="no">01</span> Elmと教材の全体像</a></li>
+  </ol>
+  <p class="sidebar__group">基礎編</p>
+  <ol>
+    <li><a href="02-syntax.html"><span class="no">02</span> 基礎文法</a></li>
+    <li><a href="03-types.html"><span class="no">03</span> 型システム</a></li>
+    <li><a href="04-collections.html"><span class="no">04</span> List・Array・レコード</a></li>
+    <li><a href="05-tea.html"><span class="no">05</span> The Elm Architecture</a></li>
+    <li><a href="06-json-ports.html"><span class="no">06</span> JSON・Flags・Ports</a></li>
+  </ol>
+  <p class="sidebar__group">実装解説編</p>
+  <ol>
+    <li><a href="07-overview.html"><span class="no">07</span> アプリ全体設計</a></li>
+    <li><a href="08-card.html"><span class="no">08</span> Card.elm — カード生成</a></li>
+    <li><a href="09-judge.html"><span class="no">09</span> Judge.elm — ライン判定</a></li>
+    <li><a href="10-storage.html"><span class="no">10</span> Storage.elm — 保存と復元</a></li>
+    <li><a href="11-main.html"><span class="no">11</span> Main.elm — 全体の配線</a></li>
+    <li><a href="12-ui-css.html"><span class="no">12</span> UIとモバイルCSS</a></li>
+    <li><a href="13-build-deploy.html"><span class="no">13</span> ビルドと公開</a></li>
+  </ol>
+  <ol>
+    <li><a class="sidebar__app-link" href="../app/index.html">▶ 完成アプリを開く</a></li>
+  </ol>
+</nav>
+
+<main class="content" id="main">
+<p class="breadcrumb"><a href="../index.html">ホーム</a> / 実装解説編</p>
+<span class="chapter-tag">CHAPTER 12</span>
+<h1>UIとモバイルCSS — スマホ専用設計</h1>
+<p class="lead">
+  会場でPCを持っているのは司会だけ。参加者は全員スマホ —
+  この前提を、CSSの1行1行に落とし込みます。ElmはクラスをつけるだけでUIの見た目には関与しないので、この章はほぼ純粋なCSSの話です。
+</p>
+
+<nav class="toc">
+  <p class="toc__title">この章の内容</p>
+  <ol>
+    <li><a href="#wireframe">画面構成 — 縦持ち1カラム</a></li>
+    <li><a href="#mobile-rules">モバイルUI要件とCSSの対応</a></li>
+    <li><a href="#grid-css">5×5盤面のCSS Grid</a></li>
+    <li><a href="#tokyonight">TokyoNightパレット</a></li>
+    <li><a href="#status-css">ステータスバッジの状態表現</a></li>
+    <li><a href="#celebration">ビンゴ演出 — CSSだけの紙吹雪</a></li>
+    <li><a href="#responsive">レスポンシブ戦略</a></li>
+    <li><a href="#exercise">演習</a></li>
+  </ol>
+</nav>
+
+<h2 id="wireframe"><span class="h-no">12.1</span>画面構成 — 縦持ち1カラム</h2>
+
+<figure class="diagram">
+<svg viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="モバイルとPCのレイアウト比較。モバイルは縦1カラムで盤面が画面幅いっぱい。PCでも中央に最大520pxで同じ構成を表示する">
+  <!-- mobile -->
+  <text x="150" y="34" text-anchor="middle" fill="#7aa2f7" font-size="13" font-weight="bold">スマホ(基準)</text>
+  <rect x="80" y="48" width="140" height="290" rx="18" fill="#16161e" stroke="#414868" stroke-width="2"/>
+  <rect x="92" y="66" width="80" height="14" rx="4" fill="#e0af68" opacity="0.8"/>
+  <rect x="176" y="64" width="34" height="18" rx="9" fill="#24283b" stroke="#ff9e64"/>
+  <g fill="#24283b" stroke="#414868">
+    <rect x="92" y="94" width="22" height="22" rx="5"/><rect x="118" y="94" width="22" height="22" rx="5"/><rect x="144" y="94" width="22" height="22" rx="5"/><rect x="170" y="94" width="22" height="22" rx="5"/><rect x="196" y="94" width="14" height="22" rx="5"/>
+    <rect x="92" y="120" width="22" height="22" rx="5"/><rect x="118" y="120" width="22" height="22" rx="5"/><rect x="144" y="120" width="22" height="22" rx="5"/><rect x="170" y="120" width="22" height="22" rx="5"/><rect x="196" y="120" width="14" height="22" rx="5"/>
+    <rect x="92" y="146" width="22" height="22" rx="5"/><rect x="118" y="146" width="22" height="22" rx="5"/><rect x="144" y="146" width="22" height="22" rx="5"/><rect x="170" y="146" width="22" height="22" rx="5"/><rect x="196" y="146" width="14" height="22" rx="5"/>
+    <rect x="92" y="172" width="22" height="22" rx="5"/><rect x="118" y="172" width="22" height="22" rx="5"/><rect x="144" y="172" width="22" height="22" rx="5"/><rect x="170" y="172" width="22" height="22" rx="5"/><rect x="196" y="172" width="14" height="22" rx="5"/>
+    <rect x="92" y="198" width="22" height="22" rx="5"/><rect x="118" y="198" width="22" height="22" rx="5"/><rect x="144" y="198" width="22" height="22" rx="5"/><rect x="170" y="198" width="22" height="22" rx="5"/><rect x="196" y="198" width="14" height="22" rx="5"/>
+  </g>
+  <rect x="92" y="296" width="118" height="24" rx="8" fill="#1f2335" stroke="#414868"/>
+  <g fill="#565f89" font-size="10.5">
+    <text x="232" y="76">ヘッダー(固定高)</text>
+    <text x="232" y="140">盤面: 幅いっぱい</text>
+    <text x="232" y="156">スクロールなしで</text>
+    <text x="232" y="172">全体が収まる</text>
+    <text x="232" y="310">フッター: margin-top auto</text>
+  </g>
+
+  <!-- PC -->
+  <text x="530" y="34" text-anchor="middle" fill="#7dcfff" font-size="13" font-weight="bold">PC(同じものを中央に)</text>
+  <rect x="380" y="48" width="300" height="200" rx="10" fill="#16161e" stroke="#414868" stroke-width="2"/>
+  <rect x="495" y="60" width="70" height="176" rx="8" fill="#1a1b26" stroke="#2f3549"/>
+  <rect x="502" y="70" width="40" height="8" rx="3" fill="#e0af68" opacity="0.8"/>
+  <g fill="#24283b" stroke="#414868">
+    <rect x="502" y="86" width="10" height="10" rx="2"/><rect x="514" y="86" width="10" height="10" rx="2"/><rect x="526" y="86" width="10" height="10" rx="2"/><rect x="538" y="86" width="10" height="10" rx="2"/><rect x="550" y="86" width="8" height="10" rx="2"/>
+    <rect x="502" y="98" width="10" height="10" rx="2"/><rect x="514" y="98" width="10" height="10" rx="2"/><rect x="526" y="98" width="10" height="10" rx="2"/><rect x="538" y="98" width="10" height="10" rx="2"/><rect x="550" y="98" width="8" height="10" rx="2"/>
+    <rect x="502" y="110" width="10" height="10" rx="2"/><rect x="514" y="110" width="10" height="10" rx="2"/><rect x="526" y="110" width="10" height="10" rx="2"/><rect x="538" y="110" width="10" height="10" rx="2"/><rect x="550" y="110" width="8" height="10" rx="2"/>
+  </g>
+  <g fill="#565f89" font-size="10.5">
+    <text x="392" y="140">余白</text>
+    <text x="600" y="140">余白</text>
+  </g>
+  <text x="530" y="272" text-anchor="middle" fill="#565f89" font-size="11">max-width: 520px; margin: 0 auto;</text>
+  <text x="530" y="292" text-anchor="middle" fill="#565f89" font-size="11">「PC向けの別レイアウト」は作らない(要件)</text>
+</svg>
+<figcaption>図12-1: モバイルが基準、PCは「同じUIを中央寄せ+微調整」だけ。スコープを絞る判断が保守を軽くする</figcaption>
+</figure>
+
+<span class="file-label">app/style.css より</span>
+<pre><code class="language-css">.app {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(14px + env(safe-area-inset-top)) 16px
+    calc(14px + env(safe-area-inset-bottom));
+}
+
+.app__footer {
+  margin-top: auto;   /* フッターを最下部へ押し下げる */
+}</code></pre>
+
+<h2 id="mobile-rules"><span class="h-no">12.2</span>モバイルUI要件とCSSの対応</h2>
+
+<p>要件定義書(Elm版 §4)のモバイルUI要件を、実装と1対1で突き合わせます。</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>要件</th><th>実装(style.css)</th><th>意図</th></tr>
+  <tr><td>タップ領域44px以上</td><td><code>.cell { min-height: 44px; aspect-ratio: 1; }</code></td><td>親指で確実に押せるAppleのHIG基準。5列でも自然に44px超になるが、極小端末の保険としてmin-heightを明示</td></tr>
+  <tr><td>アドレスバー変動に強い</td><td><code>min-height: 100dvh</code></td><td><code>100vh</code>はモバイルブラウザのUI分ずれる。<strong>dynamic viewport height</strong>で実際の可視領域に追従</td></tr>
+  <tr><td>ノッチ・ホームバー対応</td><td><code>env(safe-area-inset-*)</code> + <code>viewport-fit=cover</code>(HTML側)</td><td>セーフエリアにUIが食い込まない</td></tr>
+  <tr><td>ダブルタップズーム抑止</td><td><code>touch-action: manipulation</code></td><td>連打で穴あけするゲームなので、ズーム誤発動は致命的</td></tr>
+  <tr><td>タップ時の白いフラッシュ消し</td><td><code>-webkit-tap-highlight-color: transparent</code></td><td>代わりに <code>.cell:active { transform: scale(0.94) }</code> で押した感を返す</td></tr>
+  <tr><td>スクロールなしで1画面</td><td>flexカラム+盤面は<code>aspect-ratio</code>で自然な高さ</td><td>ゲーム中に迷子にならない</td></tr>
+  <tr><td>ホバー依存なし</td><td>:hoverはPC装飾のみ、機能は:activeとタップで完結</td><td>タッチにhoverは存在しない</td></tr>
+</table>
+</div>
+
+<h2 id="grid-css"><span class="h-no">12.3</span>5×5盤面のCSS Grid</h2>
+
+<span class="file-label">app/style.css より</span>
+<pre><code class="language-css">.board__labels,
+.board__grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.cell {
+  aspect-ratio: 1;          /* 常に正方形 */
+  min-height: 44px;
+  font-size: clamp(1rem, 5.5vw, 1.45rem);  /* 画面幅に応じた数字サイズ */
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  touch-action: manipulation;
+}</code></pre>
+
+<p>
+  <code>repeat(5, 1fr)</code> で等幅5列、<code>aspect-ratio: 1</code> で正方形 — この2行が盤面レイアウトの全てです。
+  B/I/N/G/Oのラベル行にも<strong>同じgrid定義</strong>を使うことで、ラベルとマスの列がピクセル単位で揃います。
+  数字は <code>clamp()</code> で「最小1rem・基本は画面幅の5.5%・最大1.45rem」と流動的にしています。
+</p>
+
+<h2 id="tokyonight"><span class="h-no">12.4</span>TokyoNightパレット</h2>
+
+<p>
+  配色はエディタテーマとして有名なTokyoNightを参考にしています(このガイド自体も同じパレットです)。
+  CSSカスタムプロパティに集約してあるので、テーマ変更は<code>:root</code>の書き換えだけで済みます。
+</p>
+
+<div class="table-scroll">
+<table>
+  <tr><th>変数</th><th>色</th><th>Hex</th><th>アプリでの役割</th></tr>
+  <tr><td><code>--bg</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#1a1b26;border:1px solid #414868;vertical-align:middle"></span></td><td><code>#1a1b26</code></td><td>背景</td></tr>
+  <tr><td><code>--panel</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#24283b;border:1px solid #414868;vertical-align:middle"></span></td><td><code>#24283b</code></td><td>未開のマス・ダイアログ</td></tr>
+  <tr><td><code>--border</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#414868;vertical-align:middle"></span></td><td><code>#414868</code></td><td>枠線</td></tr>
+  <tr><td><code>--fg</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#c0caf5;vertical-align:middle"></span></td><td><code>#c0caf5</code></td><td>基本文字</td></tr>
+  <tr><td><code>--blue</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#7aa2f7;vertical-align:middle"></span></td><td><code>#7aa2f7</code></td><td><strong>開いたマス</strong>・列ラベル</td></tr>
+  <tr><td><code>--yellow</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#e0af68;vertical-align:middle"></span></td><td><code>#e0af68</code></td><td>タイトル・BINGO!文字</td></tr>
+  <tr><td><code>--orange</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#ff9e64;vertical-align:middle"></span></td><td><code>#ff9e64</code></td><td>リーチ表示</td></tr>
+  <tr><td><code>--green</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#9ece6a;vertical-align:middle"></span></td><td><code>#9ece6a</code></td><td>ビンゴ表示</td></tr>
+  <tr><td><code>--red</code></td><td><span style="display:inline-block;width:2.2em;height:1.1em;border-radius:4px;background:#f7768e;vertical-align:middle"></span></td><td><code>#f7768e</code></td><td>リセット(破壊的操作)</td></tr>
+</table>
+</div>
+
+<p>
+  意味と色の対応(青=進行、橙=注意、緑=達成、赤=破壊的)を先に決め、その意味にTokyoNightの色を割り当てる、という順で設計しています。
+</p>
+
+<h2 id="status-css"><span class="h-no">12.5</span>ステータスバッジの状態表現</h2>
+
+<p>Elm側は <code>status--playing / reach / bingo</code> のクラスを付け替えるだけ。見た目の意味づけはすべてCSSです。</p>
+
+<span class="file-label">app/style.css より</span>
+<pre><code class="language-css">.status--reach {
+  color: var(--orange);
+  border-color: var(--orange);
+  animation: pulse 1.2s ease-in-out infinite;  /* 鼓動で「あと1つ!」の緊張感 */
+}
+
+.status--bingo {
+  color: var(--bg-deep);
+  background: var(--green);   /* 反転して最も強い状態を表す */
+  border-color: var(--green);
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.06); }
+}</code></pre>
+
+<div class="callout callout--note">
+  <span class="callout__label">Elm×CSSの分業</span>
+  <p>
+    「状態→クラス名」はElm(<code>statusBadge</code>)、「クラス名→見た目」はCSS。
+    この境界を守ると、デザイン調整でElmの再ビルドが不要になり、逆にロジック変更でCSSを触る必要もなくなります。
+  </p>
+</div>
+
+<h2 id="celebration"><span class="h-no">12.6</span>ビンゴ演出 — CSSだけの紙吹雪</h2>
+
+<p>
+  Elmは <code>span.confetti</code> を12個置くだけ(<a href="11-main.html#dialogs">第11章</a>)。
+  紙吹雪の「個性」(位置・色・タイミング)は <code>nth-of-type</code> で配ります。JSもcanvasも使いません。
+</p>
+
+<span class="file-label">app/style.css より(抜粋)</span>
+<pre><code class="language-css">.confetti {
+  position: absolute;
+  top: -24px;                 /* 画面の上から */
+  width: 12px;
+  height: 12px;
+  animation: fall 2.6s linear infinite;
+}
+
+@keyframes fall {
+  to {
+    transform: translateY(110vh) rotate(720deg);  /* 回転しながら画面下へ */
+  }
+}
+
+.confetti:nth-of-type(3n) { border-radius: 50%; }  /* 3枚に1枚は丸型 */
+
+.confetti:nth-of-type(1) { left: 6%;  background: var(--blue);   animation-delay: 0s; }
+.confetti:nth-of-type(2) { left: 14%; background: var(--red);    animation-delay: 0.5s; }
+.confetti:nth-of-type(3) { left: 22%; background: var(--green);  animation-delay: 1.1s; }
+/* …12枚ぶん続く… */</code></pre>
+
+<p>
+  delayをバラすことで「降り続けている」ように見せています(実際は2.6秒ループ×12枚)。
+  そして忘れてはいけないのがアクセシビリティです。
+</p>
+
+<span class="file-label">app/style.css より</span>
+<pre><code class="language-css">@media (prefers-reduced-motion: reduce) {
+  .status--reach,
+  .celebration__text,
+  .confetti {
+    animation: none;   /* 動きを減らす設定のユーザーにはアニメーションを止める */
+  }
+}</code></pre>
+
+<h2 id="responsive"><span class="h-no">12.7</span>レスポンシブ戦略</h2>
+
+<p>
+  ブレークポイントは<strong>1つだけ</strong>(700px)。モバイルのスタイルを基準に書き、PCサイズでは
+  「最大幅を少し広げ、文字を少し大きくする」だけの控えめな上書きです。
+</p>
+
+<span class="file-label">app/style.css より</span>
+<pre><code class="language-css">@media (min-width: 700px) {
+  .app {
+    max-width: 520px;
+    gap: 18px;
+  }
+
+  .app__title h1 {
+    font-size: 1.9rem;
+  }
+
+  .cell {
+    font-size: 1.5rem;
+    border-radius: 16px;
+  }
+}</code></pre>
+
+<p>
+  「PC向けレイアウト最適化はスコープ外」という要件が、そのまま<strong>メディアクエリ1個</strong>という物量に現れています。
+  ちなみにこの解説サイト自身は逆方向で、モバイル基準+PCでサイドバーが現れる2カラム構成 —
+  どちらも「モバイルファースト+最小限の上書き」という同じ思想です。
+</p>
+
+<div class="exercise" id="exercise">
+  <span class="exercise__label">演習 12</span>
+  <ol>
+    <li>開発者ツールのデバイスモードで iPhone SE(小)と iPad(大)を切り替え、<code>clamp()</code> の数字サイズと <code>max-width</code> の効きを観察する。</li>
+    <li>開いたマスの色を <code>--blue</code> から <code>--purple</code> に変える(1行)。Elmの再ビルドが不要なことを確認する。</li>
+    <li>紙吹雪を24枚に増やす: Elm側(<code>List.repeat 12</code>)とCSS側(nth-of-typeの追加)の両方に手が要ることを確認し、「枚数」という知識が2箇所に分散している設計の弱点について考える(数を1箇所にするならどう設計する?)。</li>
+  </ol>
+</div>
+
+<nav class="pager">
+  <a href="11-main.html"><span class="dir">← 前へ</span>11 Main.elm — 全体の配線</a>
+  <a href="13-build-deploy.html" class="pager__next"><span class="dir">次へ →</span>13 ビルドと公開</a>
+</nav>
+
+</main>
+</div>
+
+<script src="../assets/site.js"></script>
+</body>
+</html>
