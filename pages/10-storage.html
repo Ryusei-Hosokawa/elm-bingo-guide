@@ -106,11 +106,10 @@ type alias Saved =
 
 
 currentVersion : Int
-currentVersion =
-    1
+currentVersion = 1
 
 
-encode : Saved -> Encode.Value
+encode : Saved -&gt; Encode.Value
 encode saved =
     Encode.object
         [ ( "version", Encode.int currentVersion )
@@ -123,16 +122,16 @@ encode saved =
 decoder : Decoder Saved
 decoder =
     Decode.field "version" Decode.int
-        |> Decode.andThen
-            (\version ->
+        |&gt; Decode.andThen
+            (\version -&gt;
                 if version == currentVersion then
                     Decode.map3 Saved
                         (Decode.field "createdAt" Decode.string)
                         (Decode.field "grid" (Decode.array Decode.int)
-                            |> Decode.andThen (exactLength 25)
+                            |&gt; Decode.andThen (exactLength 25)
                         )
                         (Decode.field "punched" (Decode.array Decode.bool)
-                            |> Decode.andThen (exactLength 25)
+                            |&gt; Decode.andThen (exactLength 25)
                         )
 
                 else
@@ -143,7 +142,7 @@ decoder =
             )
 
 
-exactLength : Int -> Array a -> Decoder (Array a)
+exactLength : Int -&gt; Array a -&gt; Decoder (Array a)
 exactLength n array =
     if Array.length array == n then
         Decode.succeed array
@@ -205,7 +204,7 @@ exactLength n array =
   そこで「デコード成功後の値に追加の検証をかける」部品を自作しています。
 </p>
 
-<pre><code class="language-elm">exactLength : Int -> Array a -> Decoder (Array a)
+<pre><code class="language-elm">exactLength : Int -&gt; Array a -&gt; Decoder (Array a)
 exactLength n array =
     if Array.length array == n then
         Decode.succeed array      -- 検証OK: 値をそのまま通す
@@ -285,6 +284,12 @@ exactLength n array =
 <figcaption>図10-1: 復元フロー。すべての異常系がErrという1本の道に合流する</figcaption>
 </figure>
 
+
+<div class="widget" data-widget="decoder-lab" id="widget-decoder-lab">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">デコーダ実験室 — 門番を突破できるか</span></div>
+  <p class="widget__desc">プリセットを選ぶか、JSONを自由に書き換えて「デコード実行」。どの検証ゲートで止まるか、その結果 init がどちらの道(復元/新規発行)を選ぶかが見えます。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <h2 id="ts-compare"><span class="h-no">10.7</span>TypeScript実装との構造比較</h2>
 
 <p>
@@ -335,5 +340,6 @@ Decode.decodeValue Storage.decoder flags
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

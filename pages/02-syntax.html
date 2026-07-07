@@ -76,13 +76,11 @@
 
 <span class="file-label">src/Storage.elm より</span>
 <pre><code class="language-elm">currentVersion : Int
-currentVersion =
-    1</code></pre>
+currentVersion = 1</code></pre>
 
 <span class="file-label">src/Card.elm より</span>
 <pre><code class="language-elm">columnLabels : List String
-columnLabels =
-    [ "B", "I", "N", "G", "O" ]</code></pre>
+columnLabels = [ "B", "I", "N", "G", "O" ]</code></pre>
 
 <p>
   <code>List String</code> は「文字列のリスト」。型引数は <code>&lt;&gt;</code> ではなく<strong>空白</strong>で渡します
@@ -107,9 +105,8 @@ columnLabels =
 </p>
 
 <span class="file-label">src/Card.elm より</span>
-<pre><code class="language-elm">columnRange : Int -> List Int
-columnRange col =
-    List.range (col * 15 + 1) (col * 15 + 15)</code></pre>
+<pre><code class="language-elm">columnRange : Int -&gt; List Int
+columnRange col = List.range (col * 15 + 1) (col * 15 + 15)</code></pre>
 
 <pre><code class="language-elm">-- 呼び出し
 columnRange 0    -- [1, 2, ..., 15]     (B列の候補)
@@ -159,7 +156,7 @@ columnRange 4    -- [61, 62, ..., 75]   (O列の候補)</code></pre>
 <p><code>\引数 -&gt; 式</code> で書きます(<code>\</code> はλのつもり)。アプリでは <code>List.map</code> などに渡す場面で多用しています。</p>
 
 <span class="file-label">src/Judge.elm より</span>
-<pre><code class="language-elm">counts |> List.filter (\count -> count == 5) |> List.length</code></pre>
+<pre><code class="language-elm">counts |&gt; List.filter (\count -&gt; count == 5) |&gt; List.length</code></pre>
 
 <h2 id="pipeline"><span class="h-no">2.3</span>パイプライン演算子 |&gt;</h2>
 
@@ -207,13 +204,19 @@ columnRange 4    -- [61, 62, ..., 75]   (O列の候補)</code></pre>
 <figcaption>図2-2: パイプラインはデータの変換の流れをそのまま紙面に写す</figcaption>
 </figure>
 
+
+<div class="widget" data-widget="pipeline" id="widget-pipeline">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">パイプラインを流れるデータを見る</span></div>
+  <p class="widget__desc">row0 の5マスをタップして開閉を変え、「1ステップ進む」でデータが |&gt; を通って変換されていく様子を追ってください。開けるマスを変えると結果も変わります。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <span class="file-label">src/Card.elm より(実物のパイプライン)</span>
 <pre><code class="language-elm">generator : Random.Generator Card
 generator =
     List.range 0 4
-        |> List.map (\col -> pick 5 (columnRange col))
-        |> sequence
-        |> Random.map toRowMajor</code></pre>
+        |&gt; List.map (\col -&gt; pick 5 (columnRange col))
+        |&gt; sequence
+        |&gt; Random.map toRowMajor</code></pre>
 
 <p>
   「0〜4の列番号 → 各列の抽選器 → 1つにまとめる → 行優先に変換」という加工の流れが、
@@ -225,8 +228,7 @@ generator =
 <p><code>f &gt;&gt; g</code> は「fしてからg」という<strong>新しい関数</strong>を作ります。アプリでは日時文字列の整形で使っています。</p>
 
 <span class="file-label">src/Main.elm より</span>
-<pre><code class="language-elm">pad =
-    String.fromInt >> String.padLeft 2 '0'
+<pre><code class="language-elm">pad = String.fromInt &gt;&gt; String.padLeft 2 '0'
 
 -- pad 7 == "07"   (Int → String 変換してから、2桁になるよう '0' で埋める)</code></pre>
 
@@ -238,7 +240,7 @@ generator =
 </p>
 
 <span class="file-label">src/Main.elm より — if式</span>
-<pre><code class="language-elm">if n > 1 then
+<pre><code class="language-elm">if n &gt; 1 then
     "リーチ ×" ++ String.fromInt n
 
 else
@@ -250,17 +252,12 @@ else
 </p>
 
 <span class="file-label">src/Main.elm より(説明用に簡略化)</span>
-<pre><code class="language-elm">statusBadge : Status -> ( String, String )
+<pre><code class="language-elm">statusBadge : Status -&gt; ( String, String )
 statusBadge currentStatus =
     case currentStatus of
-        Playing ->
-            ( "playing", "通常" )
-
-        Reach n ->
-            ( "reach", "リーチ" )
-
-        Bingo n ->
-            ( "bingo", "BINGO!" )</code></pre>
+        Playing -&gt; ( "playing", "通常" )
+        Reach n -&gt; ( "reach", "リーチ" )
+        Bingo n -&gt; ( "bingo", "BINGO!" )</code></pre>
 
 <p>
   <code>let 定義たち in 式</code> は、式の中でローカルな名前を付ける構文です。
@@ -268,22 +265,17 @@ statusBadge currentStatus =
 </p>
 
 <span class="file-label">src/Judge.elm より — let式</span>
-<pre><code class="language-elm">status : Array Bool -> Status
+<pre><code class="language-elm">status : Array Bool -&gt; Status
 status punched =
     let
-        counts =
-            List.map (countPunched punched) lines
-
-        bingoCount =
-            counts |> List.filter (\count -> count == 5) |> List.length
-
-        reachCount =
-            counts |> List.filter (\count -> count == 4) |> List.length
+        counts = List.map (countPunched punched) lines
+        bingoCount = counts |&gt; List.filter (\count -&gt; count == 5) |&gt; List.length
+        reachCount = counts |&gt; List.filter (\count -&gt; count == 4) |&gt; List.length
     in
-    if bingoCount > 0 then
+    if bingoCount &gt; 0 then
         Bingo bingoCount
 
-    else if reachCount > 0 then
+    else if reachCount &gt; 0 then
         Reach reachCount
 
     else
@@ -373,22 +365,20 @@ line.filter(isPunched).length;</code></pre>
   <div>
     <h4>Elm</h4>
     <pre><code class="language-elm">-- 関数
-columnRange col =
-    List.range (col * 15 + 1) (col * 15 + 15)
+columnRange col = List.range (col * 15 + 1) (col * 15 + 15)
 
 -- 条件は式(必ず値を返す)
 label =
-    if n > 1 then
+    if n &gt; 1 then
         "リーチ ×" ++ String.fromInt n
     else
         "リーチ"
 
 -- レコード更新構文
-next =
-    { model | celebrating = True }
+next = { model | celebrating = True }
 
 -- パイプライン
-line |> List.filter isPunched |> List.length</code></pre>
+line |&gt; List.filter isPunched |&gt; List.length</code></pre>
   </div>
 </div>
 
@@ -424,5 +414,6 @@ line |> List.filter isPunched |> List.length</code></pre>
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

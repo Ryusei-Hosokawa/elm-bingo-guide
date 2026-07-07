@@ -162,84 +162,110 @@
 <p>各章の主要セクションへはここから直接ジャンプできます。</p>
 
 <ol class="chapter-cards">
-  <li><a href="pages/01-intro.html">
-    <span class="ch-no">CHAPTER 01</span>
-    <span class="ch-title">Elmと教材の全体像</span>
-    <span class="ch-desc">Elmという言語の特徴、ビンゴが題材として優れている理由、環境構築と動かし方。</span>
-    <span class="ch-anchors">→ <a href="pages/01-intro.html#what-is-elm">Elmとは</a> / <a href="pages/01-intro.html#why-bingo">なぜビンゴか</a> / <a href="pages/01-intro.html#app-tour">完成品ツアー</a> / <a href="pages/01-intro.html#setup">環境構築</a></span>
-  </a></li>
-  <li><a href="pages/02-syntax.html">
-    <span class="ch-no">CHAPTER 02</span>
-    <span class="ch-title">基礎文法</span>
-    <span class="ch-desc">値・関数・カリー化・パイプライン・case式など、コードを読むための最小文法。</span>
-    <span class="ch-anchors">→ <a href="pages/02-syntax.html#functions">関数</a> / <a href="pages/02-syntax.html#pipeline">パイプライン</a> / <a href="pages/02-syntax.html#if-case-let">式としての制御構文</a> / <a href="pages/02-syntax.html#js-vs-elm">JSとの対比</a></span>
-  </a></li>
-  <li><a href="pages/03-types.html">
-    <span class="ch-no">CHAPTER 03</span>
-    <span class="ch-title">型システム</span>
-    <span class="ch-desc">type alias・カスタム型・Maybe・Result。「ありえない状態を作れなくする」考え方。</span>
-    <span class="ch-anchors">→ <a href="pages/03-types.html#custom-types">カスタム型</a> / <a href="pages/03-types.html#maybe">Maybe</a> / <a href="pages/03-types.html#no-null">nullが無い世界</a></span>
-  </a></li>
-  <li><a href="pages/04-collections.html">
-    <span class="ch-no">CHAPTER 04</span>
-    <span class="ch-title">List・Array・レコード</span>
-    <span class="ch-desc">map/filter/foldの使い方と、25マスの盤面を1次元Arrayで表すインデックス設計。</span>
-    <span class="ch-anchors">→ <a href="pages/04-collections.html#transform">map/filter/fold</a> / <a href="pages/04-collections.html#grid-index">盤面のインデックス</a> / <a href="pages/04-collections.html#immutability">イミュータブル更新</a></span>
-  </a></li>
-  <li><a href="pages/05-tea.html">
-    <span class="ch-no">CHAPTER 05</span>
-    <span class="ch-title">The Elm Architecture</span>
-    <span class="ch-desc">Model・Msg・update・viewの一方向サイクルと、副作用を扱うCmdの仕組み。</span>
-    <span class="ch-anchors">→ <a href="pages/05-tea.html#big-picture">全体サイクル図</a> / <a href="pages/05-tea.html#cmd">Cmdと副作用</a> / <a href="pages/05-tea.html#derived-state">導出状態</a></span>
-  </a></li>
-  <li><a href="pages/06-json-ports.html">
-    <span class="ch-no">CHAPTER 06</span>
-    <span class="ch-title">JSON・Flags・Ports</span>
-    <span class="ch-desc">JSとの境界のすべて。Decoderによる検証、起動時のFlags、localStorage連携のPorts。</span>
-    <span class="ch-anchors">→ <a href="pages/06-json-ports.html#boundary">境界の思想</a> / <a href="pages/06-json-ports.html#decoder">Decoder</a> / <a href="pages/06-json-ports.html#ports">Ports</a> / <a href="pages/06-json-ports.html#glue-js">グルーJS</a></span>
-  </a></li>
-  <li><a href="pages/07-overview.html">
-    <span class="ch-no">CHAPTER 07</span>
-    <span class="ch-title">アプリ全体設計</span>
-    <span class="ch-desc">要件とモジュール分割、データフロー、Model設計の意図。実装解説編の地図。</span>
-    <span class="ch-anchors">→ <a href="pages/07-overview.html#requirements">要件</a> / <a href="pages/07-overview.html#modules">モジュール構成</a> / <a href="pages/07-overview.html#data-flow">データフロー</a> / <a href="pages/07-overview.html#msg-catalog">Msg一覧</a></span>
-  </a></li>
-  <li><a href="pages/08-card.html">
-    <span class="ch-no">CHAPTER 08</span>
-    <span class="ch-title">Card.elm — カード生成</span>
-    <span class="ch-desc">Random.Generatorの合成でランダムカードを作る。pickの再帰、sequence、行優先変換。</span>
-    <span class="ch-anchors">→ <a href="pages/08-card.html#generator-concept">Generatorとは</a> / <a href="pages/08-card.html#pick">pickの再帰</a> / <a href="pages/08-card.html#to-row-major">行優先変換</a></span>
-  </a></li>
-  <li><a href="pages/09-judge.html">
-    <span class="ch-no">CHAPTER 09</span>
-    <span class="ch-title">Judge.elm — ライン判定</span>
-    <span class="ch-desc">12ラインの定義とリーチ/ビンゴ判定。「数字を見ない判定」という設計の核心。</span>
-    <span class="ch-anchors">→ <a href="pages/09-judge.html#twelve-lines">12ライン</a> / <a href="pages/09-judge.html#status-derivation">判定ロジック</a> / <a href="pages/09-judge.html#transition">状態遷移</a></span>
-  </a></li>
-  <li><a href="pages/10-storage.html">
-    <span class="ch-no">CHAPTER 10</span>
-    <span class="ch-title">Storage.elm — 保存と復元</span>
-    <span class="ch-desc">localStorageスキーマのencode/decode。壊れたデータで起動不能にならない構造。</span>
-    <span class="ch-anchors">→ <a href="pages/10-storage.html#schema">スキーマ</a> / <a href="pages/10-storage.html#decoder">検証デコーダ</a> / <a href="pages/10-storage.html#fallback-flow">復元フロー</a></span>
-  </a></li>
-  <li><a href="pages/11-main.html">
-    <span class="ch-no">CHAPTER 11</span>
-    <span class="ch-title">Main.elm — 全体の配線</span>
-    <span class="ch-desc">init・update・viewの全コードを1行ずつ。タップ1回が画面に反映されるまでの全経路。</span>
-    <span class="ch-anchors">→ <a href="pages/11-main.html#init">init</a> / <a href="pages/11-main.html#update">update</a> / <a href="pages/11-main.html#view-structure">view</a> / <a href="pages/11-main.html#lifecycle">タップの一生</a></span>
-  </a></li>
-  <li><a href="pages/12-ui-css.html">
-    <span class="ch-no">CHAPTER 12</span>
-    <span class="ch-title">UIとモバイルCSS</span>
-    <span class="ch-desc">スマホ専用UIの要件(44px・dvh・safe-area)とTokyoNightテーマ、ビンゴ演出のCSS。</span>
-    <span class="ch-anchors">→ <a href="pages/12-ui-css.html#wireframe">画面構成</a> / <a href="pages/12-ui-css.html#mobile-rules">モバイル要件</a> / <a href="pages/12-ui-css.html#celebration">演出</a></span>
-  </a></li>
-  <li><a href="pages/13-build-deploy.html">
-    <span class="ch-no">CHAPTER 13</span>
-    <span class="ch-title">ビルドと公開</span>
-    <span class="ch-desc">elm makeによるビルドからCloudflare Workersへのデプロイ、当日運用チェックまで。</span>
-    <span class="ch-anchors">→ <a href="pages/13-build-deploy.html#build">ビルド</a> / <a href="pages/13-build-deploy.html#cloudflare">Cloudflare</a> / <a href="pages/13-build-deploy.html#ops-checklist">運用チェック</a></span>
-  </a></li>
+  <li>
+    <a class="card-main" href="pages/01-intro.html">
+      <span class="ch-no">CHAPTER 01</span>
+      <span class="ch-title">Elmと教材の全体像</span>
+      <span class="ch-desc">Elmという言語の特徴、ビンゴが題材として優れている理由、環境構築と動かし方。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/01-intro.html#what-is-elm">Elmとは</a> / <a href="pages/01-intro.html#why-bingo">なぜビンゴか</a> / <a href="pages/01-intro.html#app-tour">完成品ツアー</a> / <a href="pages/01-intro.html#setup">環境構築</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/02-syntax.html">
+      <span class="ch-no">CHAPTER 02</span>
+      <span class="ch-title">基礎文法</span>
+      <span class="ch-desc">値・関数・カリー化・パイプライン・case式など、コードを読むための最小文法。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/02-syntax.html#functions">関数</a> / <a href="pages/02-syntax.html#pipeline">パイプライン</a> / <a href="pages/02-syntax.html#if-case-let">式としての制御構文</a> / <a href="pages/02-syntax.html#js-vs-elm">JSとの対比</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/03-types.html">
+      <span class="ch-no">CHAPTER 03</span>
+      <span class="ch-title">型システム</span>
+      <span class="ch-desc">type alias・カスタム型・Maybe・Result。「ありえない状態を作れなくする」考え方。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/03-types.html#custom-types">カスタム型</a> / <a href="pages/03-types.html#maybe">Maybe</a> / <a href="pages/03-types.html#no-null">nullが無い世界</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/04-collections.html">
+      <span class="ch-no">CHAPTER 04</span>
+      <span class="ch-title">List・Array・レコード</span>
+      <span class="ch-desc">map/filter/foldの使い方と、25マスの盤面を1次元Arrayで表すインデックス設計。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/04-collections.html#transform">map/filter/fold</a> / <a href="pages/04-collections.html#grid-index">盤面のインデックス</a> / <a href="pages/04-collections.html#immutability">イミュータブル更新</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/05-tea.html">
+      <span class="ch-no">CHAPTER 05</span>
+      <span class="ch-title">The Elm Architecture</span>
+      <span class="ch-desc">Model・Msg・update・viewの一方向サイクルと、副作用を扱うCmdの仕組み。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/05-tea.html#big-picture">全体サイクル図</a> / <a href="pages/05-tea.html#cmd">Cmdと副作用</a> / <a href="pages/05-tea.html#derived-state">導出状態</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/06-json-ports.html">
+      <span class="ch-no">CHAPTER 06</span>
+      <span class="ch-title">JSON・Flags・Ports</span>
+      <span class="ch-desc">JSとの境界のすべて。Decoderによる検証、起動時のFlags、localStorage連携のPorts。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/06-json-ports.html#boundary">境界の思想</a> / <a href="pages/06-json-ports.html#decoder">Decoder</a> / <a href="pages/06-json-ports.html#ports">Ports</a> / <a href="pages/06-json-ports.html#glue-js">グルーJS</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/07-overview.html">
+      <span class="ch-no">CHAPTER 07</span>
+      <span class="ch-title">アプリ全体設計</span>
+      <span class="ch-desc">要件とモジュール分割、データフロー、Model設計の意図。実装解説編の地図。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/07-overview.html#requirements">要件</a> / <a href="pages/07-overview.html#modules">モジュール構成</a> / <a href="pages/07-overview.html#data-flow">データフロー</a> / <a href="pages/07-overview.html#msg-catalog">Msg一覧</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/08-card.html">
+      <span class="ch-no">CHAPTER 08</span>
+      <span class="ch-title">Card.elm — カード生成</span>
+      <span class="ch-desc">Random.Generatorの合成でランダムカードを作る。pickの再帰、sequence、行優先変換。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/08-card.html#generator-concept">Generatorとは</a> / <a href="pages/08-card.html#pick">pickの再帰</a> / <a href="pages/08-card.html#to-row-major">行優先変換</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/09-judge.html">
+      <span class="ch-no">CHAPTER 09</span>
+      <span class="ch-title">Judge.elm — ライン判定</span>
+      <span class="ch-desc">12ラインの定義とリーチ/ビンゴ判定。「数字を見ない判定」という設計の核心。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/09-judge.html#twelve-lines">12ライン</a> / <a href="pages/09-judge.html#status-derivation">判定ロジック</a> / <a href="pages/09-judge.html#transition">状態遷移</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/10-storage.html">
+      <span class="ch-no">CHAPTER 10</span>
+      <span class="ch-title">Storage.elm — 保存と復元</span>
+      <span class="ch-desc">localStorageスキーマのencode/decode。壊れたデータで起動不能にならない構造。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/10-storage.html#schema">スキーマ</a> / <a href="pages/10-storage.html#decoder">検証デコーダ</a> / <a href="pages/10-storage.html#fallback-flow">復元フロー</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/11-main.html">
+      <span class="ch-no">CHAPTER 11</span>
+      <span class="ch-title">Main.elm — 全体の配線</span>
+      <span class="ch-desc">init・update・viewの全コードを1行ずつ。タップ1回が画面に反映されるまでの全経路。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/11-main.html#init">init</a> / <a href="pages/11-main.html#update">update</a> / <a href="pages/11-main.html#view-structure">view</a> / <a href="pages/11-main.html#lifecycle">タップの一生</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/12-ui-css.html">
+      <span class="ch-no">CHAPTER 12</span>
+      <span class="ch-title">UIとモバイルCSS</span>
+      <span class="ch-desc">スマホ専用UIの要件(44px・dvh・safe-area)とTokyoNightテーマ、ビンゴ演出のCSS。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/12-ui-css.html#wireframe">画面構成</a> / <a href="pages/12-ui-css.html#mobile-rules">モバイル要件</a> / <a href="pages/12-ui-css.html#celebration">演出</a></p>
+  </li>
+  <li>
+    <a class="card-main" href="pages/13-build-deploy.html">
+      <span class="ch-no">CHAPTER 13</span>
+      <span class="ch-title">ビルドと公開</span>
+      <span class="ch-desc">elm makeによるビルドからCloudflare Workersへのデプロイ、当日運用チェックまで。</span>
+    </a>
+    <p class="ch-anchors">→ <a href="pages/13-build-deploy.html#build">ビルド</a> / <a href="pages/13-build-deploy.html#cloudflare">Cloudflare</a> / <a href="pages/13-build-deploy.html#ops-checklist">運用チェック</a></p>
+  </li>
 </ol>
 
 <h2 id="prerequisites">前提と使い方</h2>

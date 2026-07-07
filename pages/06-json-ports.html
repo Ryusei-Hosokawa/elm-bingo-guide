@@ -163,7 +163,7 @@ Decode.array Decode.int                    -- [1,2,3] から Array Int を読む
 Decode.map3 Saved dA dB dC                 -- 3つの読み取りを1つのレコードに
 
 -- 実行
-Decode.decodeValue : Decoder a -> Decode.Value -> Result Decode.Error a</code></pre>
+Decode.decodeValue : Decoder a -&gt; Decode.Value -&gt; Result Decode.Error a</code></pre>
 
 <p>小さな例で流れをつかみます。</p>
 
@@ -200,8 +200,8 @@ userDecoder =
 <span class="file-label">src/Storage.elm より(骨格)</span>
 <pre><code class="language-elm">decoder =
     Decode.field "version" Decode.int
-        |> Decode.andThen
-            (\version ->
+        |&gt; Decode.andThen
+            (\version -&gt;
                 if version == currentVersion then
                     ...            -- 本体の読み取りへ進む
 
@@ -216,7 +216,7 @@ userDecoder =
 </p>
 
 <span class="file-label">src/Storage.elm より</span>
-<pre><code class="language-elm">encode : Saved -> Encode.Value
+<pre><code class="language-elm">encode : Saved -&gt; Encode.Value
 encode saved =
     Encode.object
         [ ( "version", Encode.int currentVersion )
@@ -242,11 +242,11 @@ encode saved =
   </div>
   <div>
     <h4>Elm側(受け取る)</h4>
-    <pre><code class="language-elm">init : Decode.Value -> ( Model, Cmd Msg )
+    <pre><code class="language-elm">init : Decode.Value -&gt; ( Model, Cmd Msg )
 init flags =
     case Decode.decodeValue Storage.decoder flags of
-        Ok saved -> ...   -- 復元
-        Err _    -> ...   -- 新規発行</code></pre>
+        Ok saved -&gt; ...   -- 復元
+        Err _    -&gt; ...   -- 新規発行</code></pre>
   </div>
 </div>
 
@@ -273,7 +273,7 @@ init flags =
 import Json.Encode as Encode
 
 
-port saveState : Encode.Value -> Cmd msg</code></pre>
+port saveState : Encode.Value -&gt; Cmd msg</code></pre>
 
 <ul>
   <li><strong>Elm→JS(出ていく)</strong>: <code>データ -&gt; Cmd msg</code> 型。このアプリの <code>saveState</code> がこれ。<a href="05-tea.html#cmd">Cmd</a>の一種、つまり「JSへ送っておいて」という依頼書です。</li>
@@ -327,6 +327,12 @@ port saveState : Encode.Value -> Cmd msg</code></pre>
 <figcaption>図6-2: 保存・復元の全シーケンス。Elmは localStorage を「知らない」まま、保存機能が成立している</figcaption>
 </figure>
 
+
+<div class="widget" data-widget="ports-seq" id="widget-ports-seq">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">境界シーケンス・ステッパー</span></div>
+  <p class="widget__desc">シナリオを選んで「次へ」を押すと、localStorage・グルーJS・Elm の間をデータが渡っていく手順を1歩ずつ追えます。3つのシナリオを比べると境界の全パターンが分かります。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <h2 id="glue-js"><span class="h-no">6.6</span>グルーコード全解説(index.htmlのJS)</h2>
 
 <p>このアプリでJSに書くコードの<strong>全量</strong>がこれです。約20行。1行ずつ意味を確認してください。</p>
@@ -404,5 +410,6 @@ app.ports.saveState.subscribe(function (state) {
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

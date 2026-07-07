@@ -284,6 +284,12 @@ Array.empty                  -- 空(起動直後の一瞬だけ登場)</code></p
   </p>
 </div>
 
+
+<div class="widget" data-widget="grid-index" id="widget-grid-index">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">インデックス変換シミュレータ</span></div>
+  <p class="widget__desc">マスをタップ(または ±1)すると、index = row × 5 + col の計算と逆変換(// と modBy)がその場で確認できます。行と列のハイライトで対応関係を掴んでください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <h2 id="immutability"><span class="h-no">4.5</span>イミュータブルな「更新」の考え方</h2>
 
 <p>
@@ -330,14 +336,11 @@ Array.empty                  -- 空(起動直後の一瞬だけ登場)</code></p
 </p>
 
 <span class="file-label">src/Main.elm より(再掲)</span>
-<pre><code class="language-elm">toggle : Int -> Array Bool -> Array Bool
+<pre><code class="language-elm">toggle : Int -&gt; Array Bool -&gt; Array Bool
 toggle index punched =
     case Array.get index punched of
-        Just isPunched ->
-            Array.set index (not isPunched) punched
-
-        Nothing ->
-            punched</code></pre>
+        Just isPunched -&gt; Array.set index (not isPunched) punched
+        Nothing -&gt; punched</code></pre>
 
 <div class="exercise" id="exercise">
   <span class="exercise__label">演習 4</span>
@@ -357,5 +360,6 @@ toggle index punched =
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

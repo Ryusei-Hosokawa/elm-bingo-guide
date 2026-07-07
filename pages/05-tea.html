@@ -154,6 +154,12 @@
 </svg>
 <figcaption>図5-1: TEAの全体像。左(純粋)と右(副作用)の分業が、Elmの信頼性の源泉</figcaption>
 </figure>
+<div class="widget" data-widget="tea-sim" id="widget-tea-sim">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">TEAサイクル・シミュレータ</span></div>
+  <p class="widget__desc">カウンターの + / − を押すと、出来事が view → Msg → update → Model → view と一周する様子が順番に光って見えます。図5-1の輪が実際に回る瞬間です。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
 
 <p>サイクルを言葉にすると次の通りです。ビンゴアプリの一生は、この輪をぐるぐる回っているだけです。</p>
 
@@ -208,11 +214,10 @@
   <strong>すべての出来事への対応が1箇所に集まります</strong>。
 </p>
 
-<pre><code class="language-elm">update : Msg -> Model -> ( Model, Cmd Msg )
+<pre><code class="language-elm">update : Msg -&gt; Model -&gt; ( Model, Cmd Msg )
 update msg model =
     case msg of
-        ResetRequested ->
-            ( { model | confirmingReset = True }, Cmd.none )
+        ResetRequested -&gt; ( { model | confirmingReset = True }, Cmd.none )
 
         -- …他の出来事…</code></pre>
 
@@ -232,7 +237,7 @@ update msg model =
 </p>
 
 <span class="file-label">src/Main.elm より(マス1個分)</span>
-<pre><code class="language-elm">viewCell : Array Bool -> Int -> Int -> Html Msg
+<pre><code class="language-elm">viewCell : Array Bool -&gt; Int -&gt; Int -&gt; Html Msg
 viewCell punched index number =
     button
         [ type_ "button"
@@ -325,7 +330,7 @@ main =
         { init = init                          -- 起動時: flags → (Model, Cmd)
         , update = update                      -- 出来事 → 新Model + Cmd
         , view = view                          -- Model → Html
-        , subscriptions = \_ -> Sub.none       -- 購読なし
+        , subscriptions = \_ -&gt; Sub.none       -- 購読なし
         }</code></pre>
 
 <p>
@@ -361,8 +366,7 @@ main =
     }
 
 -- 使う場所で毎回計算する
-view model =
-    ... (Judge.status model.punched) ...
+view model = ... (Judge.status model.punched) ...
 
 -- 食い違いが原理的に存在しない</code></pre>
   </div>
@@ -389,8 +393,7 @@ import Html exposing (Html, button, div, text)
 import Html.Events exposing (onClick)
 
 
-type alias Model =
-    Int
+type alias Model = Int
 
 
 type Msg
@@ -399,21 +402,17 @@ type Msg
 
 
 init : Model
-init =
-    0
+init = 0
 
 
-update : Msg -> Model -> Model
+update : Msg -&gt; Model -&gt; Model
 update msg model =
     case msg of
-        Increment ->
-            model + 1
-
-        Decrement ->
-            model - 1
+        Increment -&gt; model + 1
+        Decrement -&gt; model - 1
 
 
-view : Model -> Html Msg
+view : Model -&gt; Html Msg
 view model =
     div []
         [ button [ onClick Decrement ] [ text "-" ]
@@ -423,8 +422,7 @@ view model =
 
 
 main : Program () Model Msg
-main =
-    Browser.sandbox { init = init, update = update, view = view }</code></pre>
+main = Browser.sandbox { init = init, update = update, view = view }</code></pre>
 
 <div class="table-scroll">
 <table>
@@ -454,5 +452,6 @@ main =
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

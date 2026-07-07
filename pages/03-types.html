@@ -72,7 +72,7 @@
 <p>小文字で始まる型は<strong>型変数</strong>(TSのジェネリクスの <code>T</code> に相当)です。アプリの実シグネチャで読んでみます。</p>
 
 <span class="file-label">src/Card.elm より</span>
-<pre><code class="language-elm">pick : Int -> List a -> Random.Generator (List a)</code></pre>
+<pre><code class="language-elm">pick : Int -&gt; List a -&gt; Random.Generator (List a)</code></pre>
 
 <ul>
   <li><code>a</code> は「何でもよいが、<strong>同じ <code>a</code> は同じ型</strong>」。Intのリストを渡せばIntのリストの抽選器が返る。</li>
@@ -96,8 +96,7 @@
 
 <span class="file-label">src/Card.elm より</span>
 <pre><code class="language-elm">{-| カード本体。行優先(row-major)で並んだ 25 個の数字。 -}
-type alias Card =
-    Array Int</code></pre>
+type alias Card = Array Int</code></pre>
 
 <span class="file-label">src/Main.elm より</span>
 <pre><code class="language-elm">type alias Model =
@@ -198,33 +197,24 @@ type alias BadStatus =
 <p>網羅性が威力を発揮している実例が、月の変換です。12パターン書かないとビルドが通りません。</p>
 
 <span class="file-label">src/Main.elm より(抜粋)</span>
-<pre><code class="language-elm">monthToInt : Time.Month -> Int
+<pre><code class="language-elm">monthToInt : Time.Month -&gt; Int
 monthToInt month =
     case month of
-        Time.Jan ->
-            1
-
-        Time.Feb ->
-            2
+        Time.Jan -&gt; 1
+        Time.Feb -&gt; 2
 
         -- …中略(Mar〜Nov)…
 
-        Time.Dec ->
-            12</code></pre>
+        Time.Dec -&gt; 12</code></pre>
 
 <p>タプルへのマッチも頻出です。update内の「ビンゴになった瞬間」の検出は、変更前後のステータスの<strong>ペア</strong>に対するマッチで書いています。</p>
 
 <span class="file-label">src/Main.elm より</span>
 <pre><code class="language-elm">becameBingo =
     case ( statusBefore, statusAfter ) of
-        ( Bingo _, _ ) ->
-            False    -- もともとビンゴなら「新規達成」ではない
-
-        ( _, Bingo _ ) ->
-            True     -- ビンゴでない → ビンゴ になった瞬間
-
-        _ ->
-            False</code></pre>
+        ( Bingo _, _ ) -&gt; False    -- もともとビンゴなら「新規達成」ではない
+        ( _, Bingo _ ) -&gt; True     -- ビンゴでない → ビンゴ になった瞬間
+        _ -&gt; False</code></pre>
 
 <div class="callout callout--warn">
   <span class="callout__label">ワイルドカード _ の注意</span>
@@ -278,25 +268,21 @@ monthToInt month =
 <p>アプリでの代表的な扱い方は3通り登場します。</p>
 
 <span class="file-label">src/Main.elm より — ① caseで分解</span>
-<pre><code class="language-elm">toggle : Int -> Array Bool -> Array Bool
+<pre><code class="language-elm">toggle : Int -&gt; Array Bool -&gt; Array Bool
 toggle index punched =
     case Array.get index punched of
-        Just isPunched ->
-            Array.set index (not isPunched) punched
-
-        Nothing ->
-            punched    -- 範囲外なら何もしない</code></pre>
+        Just isPunched -&gt; Array.set index (not isPunched) punched
+        Nothing -&gt; punched    -- 範囲外なら何もしない</code></pre>
 
 <span class="file-label">src/Main.elm より — ② 比較で潰す</span>
-<pre><code class="language-elm">isPunched =
-    Array.get index punched == Just True</code></pre>
+<pre><code class="language-elm">isPunched = Array.get index punched == Just True</code></pre>
 
 <span class="file-label">src/Card.elm より — ③ Maybe.andThen / withDefault で連鎖</span>
 <pre><code class="language-elm">columns
-    |> List.drop col
-    |> List.head                                          -- Maybe (List Int)
-    |> Maybe.andThen (\column -> column |> List.drop row |> List.head)
-    |> Maybe.withDefault 0                                -- 最後に既定値で確定</code></pre>
+    |&gt; List.drop col
+    |&gt; List.head                                          -- Maybe (List Int)
+    |&gt; Maybe.andThen (\column -&gt; column |&gt; List.drop row |&gt; List.head)
+    |&gt; Maybe.withDefault 0                                -- 最後に既定値で確定</code></pre>
 
 <div class="callout callout--note">
   <span class="callout__label">NOTE</span>
@@ -306,6 +292,12 @@ toggle index punched =
   </p>
 </div>
 
+
+<div class="widget" data-widget="maybe" id="widget-maybe">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">Array.get 探索機 — Maybeを体感する</span></div>
+  <p class="widget__desc">+/− でインデックスを動かしてみてください。0〜24の範囲内なら Just、外に出ると Nothing が返り、toggle関数の case が選ぶ枝も切り替わります。マスはタップで開閉できます。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <h2 id="result"><span class="h-no">3.6</span>Result — 「失敗するかもしれない」を型にする</h2>
 
 <p>
@@ -324,11 +316,11 @@ toggle index punched =
 <span class="file-label">src/Main.elm より(骨格)</span>
 <pre><code class="language-elm">init flags =
     case Decode.decodeValue Storage.decoder flags of
-        Ok saved ->
+        Ok saved -&gt;
             -- 検証済みデータで復元
             ...
 
-        Err _ ->
+        Err _ -&gt;
             -- 壊れていた/初回 → 新しいカードを作る
             ...</code></pre>
 
@@ -366,5 +358,6 @@ toggle index punched =
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

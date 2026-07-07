@@ -88,74 +88,67 @@ import Array exposing (Array)
 import Random
 
 
-type alias Card =
-    Array Int
+type alias Card = Array Int
 
 
 columnLabels : List String
-columnLabels =
-    [ "B", "I", "N", "G", "O" ]
+columnLabels = [ "B", "I", "N", "G", "O" ]
 
 
-columnRange : Int -> List Int
-columnRange col =
-    List.range (col * 15 + 1) (col * 15 + 15)
+columnRange : Int -&gt; List Int
+columnRange col = List.range (col * 15 + 1) (col * 15 + 15)
 
 
 generator : Random.Generator Card
 generator =
     List.range 0 4
-        |> List.map (\col -> pick 5 (columnRange col))
-        |> sequence
-        |> Random.map toRowMajor
+        |&gt; List.map (\col -&gt; pick 5 (columnRange col))
+        |&gt; sequence
+        |&gt; Random.map toRowMajor
 
 
-pick : Int -> List a -> Random.Generator (List a)
+pick : Int -&gt; List a -&gt; Random.Generator (List a)
 pick n items =
     if n &lt;= 0 || List.isEmpty items then
         Random.constant []
 
     else
         Random.int 0 (List.length items - 1)
-            |> Random.andThen
-                (\index ->
+            |&gt; Random.andThen
+                (\index -&gt;
                     case List.drop index items of
-                        chosen :: _ ->
+                        chosen :: _ -&gt;
                             let
                                 rest =
                                     List.take index items ++ List.drop (index + 1) items
                             in
-                            Random.map (\others -> chosen :: others) (pick (n - 1) rest)
+                            Random.map (\others -&gt; chosen :: others) (pick (n - 1) rest)
 
-                        [] ->
-                            Random.constant []
+                        [] -&gt; Random.constant []
                 )
 
 
-sequence : List (Random.Generator a) -> Random.Generator (List a)
+sequence : List (Random.Generator a) -&gt; Random.Generator (List a)
 sequence generators =
     List.foldr (Random.map2 (::)) (Random.constant []) generators
 
 
-toRowMajor : List (List Int) -> Card
+toRowMajor : List (List Int) -&gt; Card
 toRowMajor columns =
     List.range 0 24
-        |> List.map
-            (\index ->
+        |&gt; List.map
+            (\index -&gt;
                 let
-                    row =
-                        index // 5
-
-                    col =
-                        modBy 5 index
+                    row = index // 5
+                    col = modBy 5 index
                 in
                 columns
-                    |> List.drop col
-                    |> List.head
-                    |> Maybe.andThen (\column -> column |> List.drop row |> List.head)
-                    |> Maybe.withDefault 0
+                    |&gt; List.drop col
+                    |&gt; List.head
+                    |&gt; Maybe.andThen (\column -&gt; column |&gt; List.drop row |&gt; List.head)
+                    |&gt; Maybe.withDefault 0
             )
-        |> Array.fromList</code></pre>
+        |&gt; Array.fromList</code></pre>
 
 <h2 id="generator-concept"><span class="h-no">8.3</span>Generator = 「乱数の設計図」</h2>
 
@@ -208,9 +201,8 @@ toRowMajor columns =
 
 <h2 id="column-range"><span class="h-no">8.4</span>columnRange — 列の候補を作る</h2>
 
-<pre><code class="language-elm">columnRange : Int -> List Int
-columnRange col =
-    List.range (col * 15 + 1) (col * 15 + 15)</code></pre>
+<pre><code class="language-elm">columnRange : Int -&gt; List Int
+columnRange col = List.range (col * 15 + 1) (col * 15 + 15)</code></pre>
 
 <p>
   列番号(0〜4)から候補リストを算出します。<code>columnRange 2</code> なら <code>[31, …, 45]</code>。
@@ -285,6 +277,12 @@ columnRange col =
 </svg>
 <figcaption>図8-2: pickの再帰。ステップごとに候補が縮むので、必ず停止し、必ず重複しない</figcaption>
 </figure>
+<div class="widget" data-widget="card-gen" id="widget-card-gen">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">pick とカード生成を動かす</span></div>
+  <p class="widget__desc">「1個選ぶ」で図8-2の再帰を1ステップずつ実行できます(選んだ値が候補から消えるのを確認)。下の「カードを丸ごと生成」は generator 全体の実行で、Verify.elm と同じ検証も走ります。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
+
 
 <p>2箇所だけ、初見で引っかかりやすいポイントを補足します。</p>
 
@@ -303,7 +301,7 @@ columnRange col =
 
 <h2 id="sequence"><span class="h-no">8.6</span>sequence — Generatorのリストを畳む</h2>
 
-<pre><code class="language-elm">sequence : List (Random.Generator a) -> Random.Generator (List a)
+<pre><code class="language-elm">sequence : List (Random.Generator a) -&gt; Random.Generator (List a)
 sequence generators =
     List.foldr (Random.map2 (::)) (Random.constant []) generators</code></pre>
 
@@ -415,5 +413,6 @@ sequence generators =
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

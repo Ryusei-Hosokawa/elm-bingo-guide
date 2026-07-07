@@ -160,6 +160,12 @@
     if (!code || !navigator.clipboard) {
       return;
     }
+    // 横スクロールしない外側ラッパーを作り、ボタンの位置基準にする
+    var wrap = document.createElement("div");
+    wrap.className = "code-wrap";
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
     var button = document.createElement("button");
     button.type = "button";
     button.className = "copy-button";
@@ -172,6 +178,6 @@
         }, 1200);
       });
     });
-    pre.appendChild(button);
+    wrap.appendChild(button);
   });
 })();

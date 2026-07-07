@@ -84,7 +84,7 @@ main =
         { init = init
         , update = update
         , view = view
-        , subscriptions = \_ -> Sub.none
+        , subscriptions = \_ -&gt; Sub.none
         }</code></pre>
 
 <h2 id="model"><span class="h-no">11.2</span>Model定義</h2>
@@ -100,8 +100,7 @@ main =
 
 
 emptyPunched : Array Bool
-emptyPunched =
-    Array.repeat 25 False</code></pre>
+emptyPunched = Array.repeat 25 False</code></pre>
 
 <p>
   設計意図は<a href="07-overview.html#model-design">第7章</a>のとおり(ステータスは持たない・UI一時状態は保存しない)。
@@ -111,10 +110,10 @@ emptyPunched =
 <h2 id="init"><span class="h-no">11.3</span>init — 復元か、新規発行か</h2>
 
 <span class="file-label">src/Main.elm</span>
-<pre><code class="language-elm">init : Decode.Value -> ( Model, Cmd Msg )
+<pre><code class="language-elm">init : Decode.Value -&gt; ( Model, Cmd Msg )
 init flags =
     case Decode.decodeValue Storage.decoder flags of
-        Ok saved ->
+        Ok saved -&gt;
             ( { grid = saved.grid
               , punched = saved.punched
               , createdAt = saved.createdAt
@@ -124,7 +123,7 @@ init flags =
             , Cmd.none
             )
 
-        Err _ ->
+        Err _ -&gt;
             ( { grid = Array.empty
               , punched = emptyPunched
               , createdAt = ""
@@ -174,37 +173,27 @@ newCardCmds =
 <h2 id="update"><span class="h-no">11.5</span>update — 7つの出来事への応答</h2>
 
 <span class="file-label">src/Main.elm(update全文)</span>
-<pre><code class="language-elm">update : Msg -> Model -> ( Model, Cmd Msg )
+<pre><code class="language-elm">update : Msg -&gt; Model -&gt; ( Model, Cmd Msg )
 update msg model =
     case msg of
-        CellTapped index ->
+        CellTapped index -&gt;
             let
-                statusBefore =
-                    Judge.status model.punched
-
-                punched =
-                    toggle index model.punched
-
-                statusAfter =
-                    Judge.status punched
+                statusBefore = Judge.status model.punched
+                punched = toggle index model.punched
+                statusAfter = Judge.status punched
 
                 becameBingo =
                     case ( statusBefore, statusAfter ) of
-                        ( Bingo _, _ ) ->
-                            False
-
-                        ( _, Bingo _ ) ->
-                            True
-
-                        _ ->
-                            False
+                        ( Bingo _, _ ) -&gt; False
+                        ( _, Bingo _ ) -&gt; True
+                        _ -&gt; False
 
                 newModel =
                     { model | punched = punched, celebrating = becameBingo }
             in
             ( newModel, save newModel )
 
-        GotCard grid ->
+        GotCard grid -&gt;
             let
                 newModel =
                     { model
@@ -215,24 +204,16 @@ update msg model =
             in
             ( newModel, save newModel )
 
-        GotTime posix ->
+        GotTime posix -&gt;
             let
-                newModel =
-                    { model | createdAt = toIso posix }
+                newModel = { model | createdAt = toIso posix }
             in
             ( newModel, save newModel )
 
-        ResetRequested ->
-            ( { model | confirmingReset = True }, Cmd.none )
-
-        ResetCancelled ->
-            ( { model | confirmingReset = False }, Cmd.none )
-
-        ResetConfirmed ->
-            ( { model | confirmingReset = False }, newCardCmds )
-
-        CelebrationDismissed ->
-            ( { model | celebrating = False }, Cmd.none )</code></pre>
+        ResetRequested -&gt; ( { model | confirmingReset = True }, Cmd.none )
+        ResetCancelled -&gt; ( { model | confirmingReset = False }, Cmd.none )
+        ResetConfirmed -&gt; ( { model | confirmingReset = False }, newCardCmds )
+        CelebrationDismissed -&gt; ( { model | celebrating = False }, Cmd.none )</code></pre>
 
 <p>枝ごとの要点です。</p>
 
@@ -260,17 +241,14 @@ update msg model =
 <h2 id="toggle-save"><span class="h-no">11.6</span>toggle と save — 脇役の実装</h2>
 
 <span class="file-label">src/Main.elm</span>
-<pre><code class="language-elm">toggle : Int -> Array Bool -> Array Bool
+<pre><code class="language-elm">toggle : Int -&gt; Array Bool -&gt; Array Bool
 toggle index punched =
     case Array.get index punched of
-        Just isPunched ->
-            Array.set index (not isPunched) punched
-
-        Nothing ->
-            punched
+        Just isPunched -&gt; Array.set index (not isPunched) punched
+        Nothing -&gt; punched
 
 
-save : Model -> Cmd msg
+save : Model -&gt; Cmd msg
 save model =
     if Array.length model.grid == 25 then
         Ports.saveState
@@ -294,11 +272,10 @@ save model =
 <h2 id="toiso"><span class="h-no">11.7</span>toIso — 時刻の整形</h2>
 
 <span class="file-label">src/Main.elm(抜粋)</span>
-<pre><code class="language-elm">toIso : Time.Posix -> String
+<pre><code class="language-elm">toIso : Time.Posix -&gt; String
 toIso posix =
     let
-        pad =
-            String.fromInt >> String.padLeft 2 '0'
+        pad = String.fromInt &gt;&gt; String.padLeft 2 '0'
     in
     String.fromInt (Time.toYear Time.utc posix)
         ++ "-"
@@ -322,7 +299,7 @@ toIso posix =
 <h2 id="view-structure"><span class="h-no">11.8</span>view — 画面の宣言</h2>
 
 <span class="file-label">src/Main.elm</span>
-<pre><code class="language-elm">view : Model -> Html Msg
+<pre><code class="language-elm">view : Model -&gt; Html Msg
 view model =
     div [ class "app" ]
         [ viewHeader (Judge.status model.punched)
@@ -392,24 +369,23 @@ view model =
 <p>盤面の本体は、<code>Array</code> をListに変換して <code>indexedMap</code> で25個のボタンにするだけです。</p>
 
 <span class="file-label">src/Main.elm</span>
-<pre><code class="language-elm">viewBoard : Model -> Html Msg
+<pre><code class="language-elm">viewBoard : Model -&gt; Html Msg
 viewBoard model =
     main_ [ class "board" ]
         [ div [ class "board__labels" ]
             (List.map viewColumnLabel Card.columnLabels)
         , div [ class "board__grid" ]
             (model.grid
-                |> Array.toList
-                |> List.indexedMap (viewCell model.punched)
+                |&gt; Array.toList
+                |&gt; List.indexedMap (viewCell model.punched)
             )
         ]
 
 
-viewCell : Array Bool -> Int -> Int -> Html Msg
+viewCell : Array Bool -&gt; Int -&gt; Int -&gt; Html Msg
 viewCell punched index number =
     let
-        isPunched =
-            Array.get index punched == Just True
+        isPunched = Array.get index punched == Just True
     in
     button
         [ type_ "button"
@@ -428,7 +404,7 @@ viewCell punched index number =
 <h2 id="dialogs"><span class="h-no">11.9</span>ダイアログと演出 — UI状態の描画</h2>
 
 <span class="file-label">src/Main.elm</span>
-<pre><code class="language-elm">viewIf : Bool -> Html msg -> Html msg
+<pre><code class="language-elm">viewIf : Bool -&gt; Html msg -&gt; Html msg
 viewIf visible content =
     if visible then
         content
@@ -474,6 +450,12 @@ viewCelebration =
   「値を作って返す」だけの関数たちが、ランタイムを介して1つのアプリとして動く — TEAの完成形です。
 </p>
 
+
+<div class="widget" data-widget="lifecycle" id="widget-lifecycle">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">タップの一生インスペクタ</span></div>
+  <p class="widget__desc">盤面をタップすると、Msg発生 → update内部の計算 → 新Model → 保存Cmd → 再描画 の5ステップが順に実行されます。リーチを作ってから当たりマスを開け、becameBingo が True になる瞬間を観察してください。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <div class="exercise" id="exercise">
   <span class="exercise__label">演習 11</span>
   <ol>
@@ -492,5 +474,6 @@ viewCelebration =
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>

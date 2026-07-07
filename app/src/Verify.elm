@@ -10,8 +10,8 @@ port module Verify exposing (main)
 
 import Array exposing (Array)
 import Card
-import Judge exposing (Status(..))
 import Json.Decode as Decode
+import Judge exposing (Status(..))
 import Platform
 import Random
 import Storage

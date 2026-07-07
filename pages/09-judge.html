@@ -95,11 +95,11 @@ lines =
     let
         rows =
             List.range 0 4
-                |> List.map (\row -> List.map (\col -> row * 5 + col) (List.range 0 4))
+                |&gt; List.map (\row -&gt; List.map (\col -&gt; row * 5 + col) (List.range 0 4))
 
         columns =
             List.range 0 4
-                |> List.map (\col -> List.map (\row -> row * 5 + col) (List.range 0 4))
+                |&gt; List.map (\col -&gt; List.map (\row -&gt; row * 5 + col) (List.range 0 4))
 
         diagonals =
             [ [ 0, 6, 12, 18, 24 ]
@@ -109,33 +109,28 @@ lines =
     rows ++ columns ++ diagonals
 
 
-status : Array Bool -> Status
+status : Array Bool -&gt; Status
 status punched =
     let
-        counts =
-            List.map (countPunched punched) lines
-
-        bingoCount =
-            counts |> List.filter (\count -> count == 5) |> List.length
-
-        reachCount =
-            counts |> List.filter (\count -> count == 4) |> List.length
+        counts = List.map (countPunched punched) lines
+        bingoCount = counts |&gt; List.filter (\count -&gt; count == 5) |&gt; List.length
+        reachCount = counts |&gt; List.filter (\count -&gt; count == 4) |&gt; List.length
     in
-    if bingoCount > 0 then
+    if bingoCount &gt; 0 then
         Bingo bingoCount
 
-    else if reachCount > 0 then
+    else if reachCount &gt; 0 then
         Reach reachCount
 
     else
         Playing
 
 
-countPunched : Array Bool -> List Int -> Int
+countPunched : Array Bool -&gt; List Int -&gt; Int
 countPunched punched line =
     line
-        |> List.filter (\index -> Array.get index punched == Just True)
-        |> List.length</code></pre>
+        |&gt; List.filter (\index -&gt; Array.get index punched == Just True)
+        |&gt; List.length</code></pre>
 
 <p>
   75行。判定ロジックの全てです。<code>import</code> を見てください — <code>Card</code> にも <code>Random</code> にも依存せず、
@@ -315,11 +310,11 @@ countPunched punched line =
 
 <h3 id="count-punched">countPunched — 数える部品</h3>
 
-<pre><code class="language-elm">countPunched : Array Bool -> List Int -> Int
+<pre><code class="language-elm">countPunched : Array Bool -&gt; List Int -&gt; Int
 countPunched punched line =
     line
-        |> List.filter (\index -> Array.get index punched == Just True)
-        |> List.length</code></pre>
+        |&gt; List.filter (\index -&gt; Array.get index punched == Just True)
+        |&gt; List.length</code></pre>
 
 <p>
   <a href="02-syntax.html#pipeline">第2章のパイプライン</a>で図解した実物です。
@@ -327,6 +322,12 @@ countPunched punched line =
   範囲外(<code>Nothing</code>)も未開(<code>Just False</code>)も等しく「開いていない」に落ちる、堅牢で短い書き方です。
 </p>
 
+
+<div class="widget" data-widget="judge-playground" id="widget-judge-playground">
+  <div class="widget__head"><span class="widget__label">INTERACTIVE</span><span class="widget__title">判定プレイグラウンド — 12ラインのX線写真</span></div>
+  <p class="widget__desc">マスをタップして開閉すると、12ライン全ての開栓数(counts)とステータスが即座に再計算されます。プリセットで典型パターンも試せます。ライン行をタップすると対象マスが光ります。</p>
+  <div class="widget__body"><noscript><p>この体験の実行にはJavaScriptが必要です。</p></noscript></div>
+</div>
 <h2 id="transition"><span class="h-no">9.7</span>状態遷移として眺める</h2>
 
 <p>
@@ -393,5 +394,6 @@ countPunched punched line =
 </div>
 
 <script src="../assets/site.js"></script>
+<script src="../assets/interactive.js"></script>
 </body>
 </html>
