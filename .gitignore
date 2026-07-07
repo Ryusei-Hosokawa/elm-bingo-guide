@@ -1,0 +1,11 @@
+# Elm ビルドキャッシュ
+elm-stuff/
+
+# デプロイ用の一時フォルダ(第13章の手順で生成)
+app/dist/
+
+# Node(minify等を試した場合)
+node_modules/
+
+# OS
+.DS_Store
