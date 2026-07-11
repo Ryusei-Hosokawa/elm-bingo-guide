@@ -389,18 +389,38 @@ pre code {
   position: absolute;
   top: 8px;
   right: 8px;
-  padding: 3px 10px;
-  border: 1px solid var(--border-dim);
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
   border-radius: 8px;
-  background: var(--panel-2);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.7rem;
+  background: transparent;
+  color: var(--fg);
+  opacity: 0.4; /* 透過率60%: コードの邪魔をしない */
   cursor: pointer;
+  transition: opacity 0.15s, background 0.15s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.copy-button:hover {
-  color: var(--fg);
+.copy-button svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.copy-button:hover,
+.copy-button:focus-visible {
+  opacity: 1;
+  background: rgba(65, 72, 104, 0.4);
+}
+
+.copy-button--done {
+  opacity: 1;
+  color: var(--green);
 }
 
 /* ---- コールアウト ------------------------------------------ */
